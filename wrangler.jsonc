@@ -6,5 +6,11 @@
   "compatibility_flags": [
     "nodejs_compat",
     "nodejs_compat_populate_process_env"
-  ]
+  ],
+  "vars": {
+    "SUPABASE_URL": "https://ynyseditkbosctgfkkwe.supabase.co",
+    "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_ZXHOCbWpU6nyaNtO4en2Fw_A2NMtris",
+    "VITE_SUPABASE_URL": "https://ynyseditkbosctgfkkwe.supabase.co",
+    "VITE_SUPABASE_PUBLISHABLE_KEY": "sb_publishable_ZXHOCbWpU6nyaNtO4en2Fw_A2NMtris"
+  }
 }
