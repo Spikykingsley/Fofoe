@@ -6,7 +6,8 @@ export type AppSettings = {
   ad_provider_order: string[];
   adsgalaxy_placement_id: string;
   game_controls_enabled: boolean;
-  per_game_settings: Record<string, { daily_plays: number; reward_per_point: number; min_score: number; max_daily_earnings: number }>;
+  game_play_limits_enabled: boolean;
+  per_game_settings: Record<string, { enabled: boolean; daily_plays: number; reward_per_point: number; min_score: number; max_daily_earnings: number }>;
   game_ad_rules: { before_enabled: boolean; after_enabled: boolean; before_every_games: number; after_every_games: number };
   refill_ad_enabled: boolean;
   refill_daily_uses: number;
@@ -54,7 +55,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   ad_provider_order: ["adsgram", "monetag", "adsgalaxy"],
   adsgalaxy_placement_id: "",
   game_controls_enabled: false,
-  per_game_settings: { reflex: { daily_plays: 0, reward_per_point: 12, min_score: 0, max_daily_earnings: 0 }, memory: { daily_plays: 0, reward_per_point: 60, min_score: 0, max_daily_earnings: 0 }, math: { daily_plays: 0, reward_per_point: 25, min_score: 0, max_daily_earnings: 0 }, dodge: { daily_plays: 0, reward_per_point: 8, min_score: 0, max_daily_earnings: 0 } },
+  game_play_limits_enabled: false,
+  per_game_settings: { reflex: { enabled:true, daily_plays: 0, reward_per_point: 12, min_score: 0, max_daily_earnings: 0 }, memory: { enabled:true, daily_plays: 0, reward_per_point: 60, min_score: 0, max_daily_earnings: 0 }, math: { enabled:true, daily_plays: 0, reward_per_point: 25, min_score: 0, max_daily_earnings: 0 }, dodge: { enabled:true, daily_plays: 0, reward_per_point: 8, min_score: 0, max_daily_earnings: 0 } },
   game_ad_rules: { before_enabled: false, after_enabled: false, before_every_games: 1, after_every_games: 1 },
   refill_ad_enabled: true,
   refill_daily_uses: 0,
