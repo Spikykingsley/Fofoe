@@ -5,6 +5,17 @@ export const auth = z.object({ initData: z.string().min(1) });
 export const settingsPatch = z
   .object({
     ad_network_primary: z.enum(["adsgram", "monetag"]),
+    ad_placements: z.record(z.string(), z.boolean()),
+    ad_providers: z.record(z.string(), z.boolean()),
+    ad_provider_order: z.array(z.enum(["adsgram","monetag","adsgalaxy"])).min(1),
+    adsgalaxy_placement_id: z.string().max(120),
+    game_controls_enabled: z.boolean(),
+    per_game_settings: z.record(z.string(), z.object({ daily_plays:z.number().int().min(0).max(10000), reward_per_point:z.number().int().min(0).max(1000000), min_score:z.number().int().min(0).max(100000), max_daily_earnings:z.number().int().min(0).max(100000000) })),
+    game_ad_rules: z.object({ before_enabled:z.boolean(), after_enabled:z.boolean(), before_every_games:z.number().int().min(1).max(1000), after_every_games:z.number().int().min(1).max(1000) }),
+    refill_ad_enabled: z.boolean(),
+    refill_daily_uses: z.number().int().min(0).max(10000),
+    refill_amount: z.number().int().min(0).max(100000000),
+    refill_daily_max: z.number().int().min(0).max(100000000),
     adsgram_block_id: z.string().min(1),
     monetag_zone_id: z.string().min(1),
     ads_enabled: z.boolean(),
