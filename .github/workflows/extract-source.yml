@@ -1,0 +1,35 @@
+name: Extract TapStar source
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/extract-source.yml"
+permissions:
+  contents: write
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Extract uploaded source archive
+        run: |
+          set -euo pipefail
+          archive='TapStar-updated-source(1).zip'
+          test -f "$archive"
+          mkdir -p /tmp/tapstar-source
+          unzip -q "$archive" -d /tmp/tapstar-source
+          test -n "$(find /tmp/tapstar-source -type f -print -quit)"
+          cp -a /tmp/tapstar-source/. .
+          rm "$archive"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "No source changes to commit."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Extract TapStar source archive"
+          git push
