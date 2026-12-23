@@ -102,12 +102,14 @@ export type HomeAdCard = {
   block_id: string;
   /** Ads each player can watch on this card per 24 hours. 0 = unlimited. */
   daily_limit: number;
+  /** Whether to try another enabled ad network when this card's chosen placement has no ad. */
+  fallback_enabled: boolean;
 };
 export type HomeAdCards = { bonus: HomeAdCard; refill: HomeAdCard };
 
 export const DEFAULT_HOME_AD_CARDS: HomeAdCards = {
-  bonus: { enabled: true, title: "Bonus coins", network: "adsgram", block_id: "", daily_limit: 10 },
-  refill: { enabled: true, title: "Full energy", network: "adsgram", block_id: "", daily_limit: 5 },
+  bonus: { enabled: true, title: "Bonus coins", network: "adsgram", block_id: "", daily_limit: 10, fallback_enabled: true },
+  refill: { enabled: true, title: "Full energy", network: "adsgram", block_id: "", daily_limit: 5, fallback_enabled: true },
 };
 
 export function normalizeHomeAdCards(value: unknown): HomeAdCards {
@@ -127,6 +129,7 @@ export function normalizeHomeAdCards(value: unknown): HomeAdCards {
       daily_limit: Number.isFinite(Number(c.daily_limit))
         ? Math.max(0, Math.floor(Number(c.daily_limit)))
         : d.daily_limit,
+      fallback_enabled: typeof c.fallback_enabled === "boolean" ? c.fallback_enabled : true,
     };
   };
   return { bonus: one("bonus"), refill: one("refill") };
