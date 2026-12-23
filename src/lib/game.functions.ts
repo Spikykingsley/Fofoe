@@ -113,6 +113,7 @@ export const claimAdReward = createServerFn({ method: "POST" })
       getSettings(),
     ]);
     if (!settings.ads_enabled) throw new Error("Ads are currently disabled.");
+    if (data.ad_type === "energy_refill" && (settings.refill_ad_enabled === false || settings.ad_placements?.watch_earn === false)) throw new Error("Watch Ads to Refill is currently disabled.");
 
     // Admin-configurable cooldown per ad placement
     const cooldownSeconds =
@@ -148,6 +149,11 @@ export const claimAdReward = createServerFn({ method: "POST" })
       }
     }
 
+    if (data.ad_type === "energy_refill") {
+      const { count: refillCount } = await supabaseAdmin.from("ad_views").select("id", { count: "exact", head: true }).eq("profile_id", profile.id).eq("ad_type", "energy_refill").gte("created_at", new Date(Date.now() - 86400000).toISOString());
+      if (settings.refill_daily_uses > 0 && (refillCount ?? 0) >= settings.refill_daily_uses) throw new Error("Daily refill advert limit reached.");
+      if (settings.refill_daily_max > 0 && (refillCount ?? 0) * Number(settings.refill_amount) >= settings.refill_daily_max) throw new Error("Daily refill maximum reached.");
+    }
     let update: Record<string, any> = {};
     let rewardCoins = 0;
 
@@ -159,7 +165,7 @@ export const claimAdReward = createServerFn({ method: "POST" })
       };
     } else if (data.ad_type === "energy_refill") {
       update = {
-        energy: profile.energy_max,
+        energy: Math.min(profile.energy_max, computeEnergy(profile) + Number(settings.refill_amount || profile.energy_max)),
         energy_updated_at: new Date().toISOString(),
       };
     }
@@ -588,6 +594,8 @@ export const getGameStats = createServerFn({ method: "POST" })
       0,
     );
     const best: Record<string, number> = {};
+    const playCounts: Record<string, number> = { reflex: 0, memory: 0, math: 0, dodge: 0 };
+    for (const r of (rows ?? []) as any[]) playCounts[r.game] = (playCounts[r.game] ?? 0) + 1;
     const { data: allRows } = await supabaseAdmin
       .from("game_scores")
       .select("game, score")
@@ -603,6 +611,8 @@ export const getGameStats = createServerFn({ method: "POST" })
       earned_24h,
       best,
       plays_24h: (rows ?? []).length,
+      play_counts: playCounts,
+      per_game_settings: settings.per_game_settings ?? {},
     };
   });
 
@@ -624,7 +634,15 @@ export const claimGameReward = createServerFn({ method: "POST" })
     if (!settings.games_enabled) throw new Error("Mini-games are currently disabled.");
 
     const score = Math.min(data.score, GAME_MAX_SCORE[data.game] ?? 0);
-    let reward = Math.floor(score * (GAME_RATE[data.game] ?? 0));
+    const gameSettings = settings.per_game_settings?.[data.game];
+    if (settings.game_controls_enabled) {
+      const since = new Date(Date.now() - 86400000).toISOString();
+      const { count: plays } = await supabaseAdmin.from("game_scores").select("id", { count: "exact", head: true }).eq("profile_id", profile.id).eq("game", data.game).gte("created_at", since);
+      if (Number(gameSettings?.daily_plays ?? 0) > 0 && (plays ?? 0) >= Number(gameSettings.daily_plays)) throw new Error("This game daily play limit has been reached.");
+    }
+    let reward = settings.game_controls_enabled
+      ? (score >= Number(gameSettings?.min_score ?? 0) ? Math.floor(score * Number(gameSettings?.reward_per_point ?? GAME_RATE[data.game] ?? 0)) : 0)
+      : Math.floor(score * (GAME_RATE[data.game] ?? 0));
 
     // Enforce the admin-configurable 24h coin cap for games.
     const cap = Number(settings.game_daily_reward_cap);
@@ -640,6 +658,12 @@ export const claimGameReward = createServerFn({ method: "POST" })
         0,
       );
       reward = Math.max(0, Math.min(reward, cap - earned));
+    }
+    if (settings.game_controls_enabled && Number(gameSettings?.max_daily_earnings ?? 0) > 0) {
+      const since = new Date(Date.now() - 86400000).toISOString();
+      const { data: ownRows } = await supabaseAdmin.from("game_scores").select("reward_coins").eq("profile_id", profile.id).eq("game", data.game).gte("created_at", since);
+      const alreadyEarned = (ownRows ?? []).reduce((sum: number, row: any) => sum + Number(row.reward_coins ?? 0), 0);
+      reward = Math.max(0, Math.min(reward, Number(gameSettings.max_daily_earnings) - alreadyEarned));
     }
 
     await supabaseAdmin.from("game_scores").insert({
