@@ -1,31 +1,67 @@
 # TapStar
 
-Repository reserved for the TapStar Telegram Mini App.
+TapStar is a Telegram Mini App built with TanStack Start, React, TypeScript, and Supabase.
 
-## Current repository status
+## Repository status
 
-This repository currently contains deployment notes and an environment-variable template. The full application source archive has **not** been committed yet, and there is no live deployment URL yet.
+The complete application source must be present in this repository before a deployment can succeed. A successful Cloudflare build has not yet been verified.
 
 ## Supabase
 
-Project URL: https://ynyseditkbosctgfkkwe.supabase.co
+- Project ID: `ynyseditkbosctgfkkwe`
+- Project URL: `https://ynyseditkbosctgfkkwe.supabase.co`
+- Database migrations are in `supabase/migrations/`.
 
-Project ID: ynyseditkbosctgfkkwe
+Never commit the Supabase service-role key or Telegram bot token. Never expose either value through a `VITE_*` variable.
 
-## Local development (after source upload)
+## Local development
 
-- Use Node.js 22 or newer.
-- Install dependencies with `npm install`.
-- Copy `.env.example` to `.env` and fill in the real values.
-- Run `npm run dev`.
-- Run `npm run build` to verify the production build.
+Requires Node.js 22 or later.
 
-## Cloudflare deployment
+```sh
+npm install
+npm run dev
+```
 
-The intended host is Cloudflare Workers. The app's exact build/deploy command must be confirmed from the uploaded source's package scripts and Cloudflare/Nitro configuration before deploying.
+Production build:
 
-Add the Supabase service-role key and Telegram bot token as server-side Cloudflare secrets only. Never put them in public Vite variables or commit them to Git.
+```sh
+npm run build
+```
 
-## Important
+## Cloudflare Workers deployment
 
-Do not deploy until the full source is uploaded and a production build succeeds. Do not use placeholder secrets in production.
+The source project's `vite.config.ts` uses `@lovable.dev/vite-tanstack-config`, whose configuration enables Nitro with a Cloudflare target. Deploy this as a **Workers application**, not as a static-only Pages site.
+
+For Cloudflare Workers Builds, use:
+
+- Root directory: `/`
+- Build command: `npm run build`
+- Do not set a static assets output directory unless the successful build log explicitly identifies one.
+- Keep the deployment command generated/configured for the Nitro Cloudflare output; do not assume a generic static-site publish command.
+
+The repository must contain the full app source, including `package.json`, `vite.config.ts`, `src/`, `public/`, and the required scripts, before triggering a build.
+
+### Cloudflare variables and secrets
+
+Set these as Worker variables where applicable:
+
+- `VITE_SUPABASE_URL`
+- `VITE_SUPABASE_PUBLISHABLE_KEY`
+- `SUPABASE_URL`
+- `SUPABASE_PUBLISHABLE_KEY`
+- `VITE_APP_URL`
+- `VITE_TONCONNECT_MANIFEST_URL`
+- `APP_URL`
+- `PUBLIC_APP_URL`
+
+Set these as **secrets**, never as public variables:
+
+- `SUPABASE_SERVICE_ROLE_KEY`
+- `TELEGRAM_BOT_TOKEN`
+
+Use the real deployed HTTPS URL for the app and TON Connect manifest after Cloudflare assigns the production hostname. Then rebuild/redeploy so the manifest URL is correct.
+
+## Verification
+
+Do not treat the app as deployed until the full source is present, the Cloudflare production build succeeds, and the deployed URL has been opened and tested. The AI admin integration may also require provider credentials outside the original Lovable environment.
