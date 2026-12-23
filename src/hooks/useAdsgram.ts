@@ -35,6 +35,18 @@ export function useAdsgram() {
     };
   }, [settings.ads_enabled, settings.adsgram_block_id]);
 
+  useEffect(() => {
+    const miniAppId = String(settings.adsgalaxy_placement_id ?? "").trim();
+    if (!/^\\d+$/.test(miniAppId)) return;
+    const scriptId = "tapstar-adsgalaxy-sdk";
+    if (document.getElementById(scriptId)) return;
+    const script = document.createElement("script");
+    script.id = scriptId;
+    script.async = true;
+    script.src = `https://app.adsgalaxy.online/sdk.js?id=${encodeURIComponent(miniAppId)}`;
+    document.head.appendChild(script);
+  }, [settings.adsgalaxy_placement_id]);
+
   const getMonetag = useCallback(() => {
     const fn = (window as unknown as Record<string, unknown>)[`show_${settings.monetag_zone_id}`];
     return typeof fn === "function" ? (fn as (opts?: unknown) => Promise<void>) : null;
@@ -72,7 +84,10 @@ export function useAdsgram() {
     if (!settings.ads_enabled) return true;
     const consented = await requestAdConsent();
     if (!consented) return false;
-    const order = [showAdsgram, showMonetag];
+    const order = [
+      ...(settings.ad_providers?.adsgram !== false ? [showAdsgram] : []),
+      ...(settings.ad_providers?.monetag !== false ? [showMonetag] : []),
+    ];
     for (const fn of order) {
       if (await fn()) return true;
     }
@@ -81,5 +96,23 @@ export function useAdsgram() {
   }, [settings.ads_enabled, settings.ad_network_primary, showAdsgram, showMonetag]);
 
 
-  return { showAd };
+  const showAdsGalaxy = useCallback(async (): Promise<boolean> => {
+    if (!settings.ad_providers?.adsgalaxy || !/^\\d+$/.test(String(settings.adsgalaxy_placement_id ?? ""))) return false;
+    const show = (window as unknown as { showAdsGalaxy?: () => Promise<unknown> }).showAdsGalaxy;
+    if (typeof show !== "function") return false;
+    try { await show(); return true; } catch (e) { console.warn("AdsGalaxy show failed:", e); return false; }
+  }, [settings.ad_providers, settings.adsgalaxy_placement_id]);
+
+  const showGameAd = useCallback(async (): Promise<boolean> => {
+    if (!settings.ads_enabled) return false;
+    const order = [
+      ...(settings.ad_providers?.adsgram !== false ? [showAdsgram] : []),
+      ...(settings.ad_providers?.monetag !== false ? [showMonetag] : []),
+      ...(settings.ad_providers?.adsgalaxy ? [showAdsGalaxy] : []),
+    ];
+    for (const fn of order) if (await fn()) return true;
+    return false;
+  }, [settings.ads_enabled, settings.ad_providers, showAdsgram, showMonetag, showAdsGalaxy]);
+
+  return { showAd, showGameAd };
 }
