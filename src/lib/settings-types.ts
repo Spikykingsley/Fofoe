@@ -66,6 +66,8 @@ export type AppSettings = {
   game_ad_backup_network: AdNetworkKey;
   ad_networks: Record<AdNetworkKey, AdNetworkConfig>;
   custom_payout_proofs: PayoutProof[];
+  task_ad_cards: TaskAdCard[];
+  top_players_enabled: boolean;
 };
 
 export const AD_NETWORK_KEYS = ["adsgram", "monetag", "adsgalaxy"] as const;
@@ -88,6 +90,14 @@ export type AdNetworkConfig = {
 
 /** One payout proof row. p=id, d=date, r=recipient, t=TON amount, m=coins, x=tx hash or link. */
 export type PayoutProof = { p: number; d: string; r: string; t: number; m?: number; x: string };
+
+export type TaskAdCard = {
+  slot: number;
+  enabled: boolean;
+  name: string;
+  network: "adsgram" | "monetag";
+  block_id: string;
+};
 
 export const DEFAULT_AD_NETWORKS: Record<AdNetworkKey, AdNetworkConfig> = {
   adsgram: {
@@ -213,6 +223,13 @@ export const DEFAULT_SETTINGS: AppSettings = {
   game_ad_backup_network: "monetag",
   ad_networks: DEFAULT_AD_NETWORKS,
   custom_payout_proofs: [],
+  task_ad_cards: [
+    { slot: 1, enabled: false, name: "AdsGram 1", network: "adsgram", block_id: "" },
+    { slot: 2, enabled: false, name: "AdsGram 2", network: "adsgram", block_id: "" },
+    { slot: 3, enabled: false, name: "Monetag 1", network: "monetag", block_id: "" },
+    { slot: 4, enabled: false, name: "Monetag 2", network: "monetag", block_id: "" },
+  ],
+  top_players_enabled: true,
 };
 
 /** Merge stored per-network settings over defaults so missing keys never break the UI. */
