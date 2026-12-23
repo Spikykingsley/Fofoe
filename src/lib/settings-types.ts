@@ -141,6 +141,9 @@ export type TaskAdCard = {
   name: string;
   network: "adsgram" | "monetag";
   block_id: string;
+  reward_coins: number;
+  daily_limit: number;
+  fallback_enabled: boolean;
 };
 
 export const DEFAULT_AD_NETWORKS: Record<AdNetworkKey, AdNetworkConfig> = {
@@ -268,10 +271,10 @@ export const DEFAULT_SETTINGS: AppSettings = {
   ad_networks: DEFAULT_AD_NETWORKS,
   custom_payout_proofs: [],
   task_ad_cards: [
-    { slot: 1, enabled: false, name: "AdsGram 1", network: "adsgram", block_id: "" },
-    { slot: 2, enabled: false, name: "AdsGram 2", network: "adsgram", block_id: "" },
-    { slot: 3, enabled: false, name: "Monetag 1", network: "monetag", block_id: "" },
-    { slot: 4, enabled: false, name: "Monetag 2", network: "monetag", block_id: "" },
+    { slot: 1, enabled: false, name: "AdsGram 1", network: "adsgram", block_id: "", reward_coins: 500, daily_limit: 10, fallback_enabled: false },
+    { slot: 2, enabled: false, name: "AdsGram 2", network: "adsgram", block_id: "", reward_coins: 500, daily_limit: 10, fallback_enabled: false },
+    { slot: 3, enabled: false, name: "Monetag 1", network: "monetag", block_id: "", reward_coins: 500, daily_limit: 10, fallback_enabled: false },
+    { slot: 4, enabled: false, name: "Monetag 2", network: "monetag", block_id: "", reward_coins: 500, daily_limit: 10, fallback_enabled: false },
   ],
   top_players_enabled: true,
   home_ad_cards: DEFAULT_HOME_AD_CARDS,
