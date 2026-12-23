@@ -5,6 +5,8 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
+  --color-neon-green: oklch(0.80 0.24 145);
+  --color-neon-cyan: oklch(0.82 0.18 200);
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -95,6 +97,12 @@
   background-clip: text;
   -webkit-background-clip: text;
   color: transparent;
+}
+
+/* Same card as Fofo Gemstone (used by Payout Proofs). */
+@utility card-neon {
+  background: linear-gradient(180deg, oklch(0.24 0.07 265), oklch(0.20 0.06 265));
+  border: 1px solid oklch(0.35 0.08 260);
 }
 
 @utility card-glass {

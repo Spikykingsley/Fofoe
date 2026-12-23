@@ -2,19 +2,44 @@
 import { useEffect, useRef, useState } from "react";
 import { haptic } from "@/hooks/useTelegram";
 
-export function ReflexRush({ onEnd }: { onEnd: (score: number) => void }) {
+export function ReflexRush({
+  onEnd,
+  paused = false,
+}: {
+  onEnd: (score: number) => void;
+  paused?: boolean;
+}) {
   const [cell, setCell] = useState(-1);
   const [score, setScore] = useState(0);
   const [round, setRound] = useState(0);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const ended = useRef(false);
+  const pausedRef = useRef(paused);
+  const live = useRef({ round: 0, score: 0 });
+  live.current = { round, score };
+
+  const wasPaused = useRef(false);
+  // Ad break: stop the countdown while paused, then give a fresh window.
+  useEffect(() => {
+    pausedRef.current = paused;
+    if (ended.current) return;
+    if (paused) {
+      wasPaused.current = true;
+      if (timer.current) clearTimeout(timer.current);
+      setCell(-1);
+    } else if (wasPaused.current) {
+      wasPaused.current = false;
+      next(live.current.round, live.current.score);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [paused]);
 
   function windowMs(r: number) {
     return Math.max(280, 900 - r * 28);
   }
 
   function next(r: number, s: number) {
-    if (ended.current) return;
+    if (ended.current || pausedRef.current) return;
     const idx = Math.floor(Math.random() * 9);
     setCell(idx);
     setRound(r);
@@ -41,7 +66,7 @@ export function ReflexRush({ onEnd }: { onEnd: (score: number) => void }) {
   }, []);
 
   function hit(i: number) {
-    if (ended.current) return;
+    if (ended.current || pausedRef.current) return;
     if (i !== cell) {
       haptic("error");
       finish(score);
@@ -57,7 +82,9 @@ export function ReflexRush({ onEnd }: { onEnd: (score: number) => void }) {
   return (
     <div className="space-y-3">
       <div className="flex justify-between text-xs text-muted-foreground">
-        <span>Hits: <span className="font-bold text-foreground tabular-nums">{score}</span></span>
+        <span>
+          Hits: <span className="font-bold text-foreground tabular-nums">{score}</span>
+        </span>
         <span>Window: {windowMs(round)}ms</span>
       </div>
       <div className="grid grid-cols-3 gap-2">

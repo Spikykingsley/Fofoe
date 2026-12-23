@@ -23,31 +23,46 @@ function makeQ(level: number): Q {
   };
 }
 
-export function MathStorm({ onEnd }: { onEnd: (score: number) => void }) {
+export function MathStorm({
+  onEnd,
+  paused = false,
+}: {
+  onEnd: (score: number) => void;
+  paused?: boolean;
+}) {
   const [q, setQ] = useState<Q>(() => makeQ(0));
   const [score, setScore] = useState(0);
   const [lives, setLives] = useState(3);
   const [left, setLeft] = useState(45);
   const ended = useRef(false);
   const scoreRef = useRef(0);
+  const pausedRef = useRef(paused);
+  pausedRef.current = paused;
 
   useEffect(() => {
     const id = setInterval(() => {
+      if (pausedRef.current) return;
       setLeft((t) => {
         if (t <= 1) {
           clearInterval(id);
-          if (!ended.current) { ended.current = true; onEnd(scoreRef.current); }
+          if (!ended.current) {
+            ended.current = true;
+            onEnd(scoreRef.current);
+          }
           return 0;
         }
         return t - 1;
       });
     }, 1000);
-    return () => { ended.current = true; clearInterval(id); };
+    return () => {
+      ended.current = true;
+      clearInterval(id);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   function answer(v: number) {
-    if (ended.current) return;
+    if (ended.current || pausedRef.current) return;
     if (v === q.answer) {
       haptic("light");
       const s = score + 1;
@@ -58,7 +73,11 @@ export function MathStorm({ onEnd }: { onEnd: (score: number) => void }) {
       haptic("error");
       const l = lives - 1;
       setLives(l);
-      if (l <= 0) { ended.current = true; onEnd(scoreRef.current); return; }
+      if (l <= 0) {
+        ended.current = true;
+        onEnd(scoreRef.current);
+        return;
+      }
       setQ(makeQ(score));
     }
   }
@@ -66,7 +85,9 @@ export function MathStorm({ onEnd }: { onEnd: (score: number) => void }) {
   return (
     <div className="space-y-3">
       <div className="flex justify-between text-xs text-muted-foreground">
-        <span>Correct: <span className="font-bold text-foreground tabular-nums">{score}</span></span>
+        <span>
+          Correct: <span className="font-bold text-foreground tabular-nums">{score}</span>
+        </span>
         <span>{"❤".repeat(Math.max(0, lives))}</span>
         <span className="tabular-nums">{left}s</span>
       </div>

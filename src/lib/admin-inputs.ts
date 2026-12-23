@@ -2,17 +2,49 @@ import { z } from "zod";
 
 export const auth = z.object({ initData: z.string().min(1) });
 
+const adNetworkKey = z.enum(["adsgram", "monetag", "adsgalaxy"]);
+const adNetworkConfig = z.object({
+  daily_limit: z.number().int().min(0).max(10000),
+  cooldown_seconds: z.number().int().min(0).max(86400),
+  reward_coins: z.number().int().min(0).max(100000000),
+  interval_seconds: z.number().int().min(0).max(86400),
+  game_reward_coins: z.number().int().min(0).max(100000000),
+  min_watch_seconds: z.number().int().min(0).max(600),
+});
+export const payoutProof = z.object({
+  p: z.number().int(),
+  d: z.string().max(20),
+  r: z.string().max(80),
+  t: z.number().min(0).max(1000000),
+  m: z.number().min(0).optional(),
+  x: z.string().max(300),
+});
+
 export const settingsPatch = z
   .object({
     ad_network_primary: z.enum(["adsgram", "monetag"]),
     ad_placements: z.record(z.string(), z.boolean()),
     ad_providers: z.record(z.string(), z.boolean()),
-    ad_provider_order: z.array(z.enum(["adsgram","monetag","adsgalaxy"])).min(1),
+    ad_provider_order: z.array(z.enum(["adsgram", "monetag", "adsgalaxy"])).min(1),
     adsgalaxy_placement_id: z.string().max(120),
     game_controls_enabled: z.boolean(),
     game_play_limits_enabled: z.boolean(),
-    per_game_settings: z.record(z.string(), z.object({ enabled:z.boolean(), daily_plays:z.number().int().min(0).max(10000), reward_per_point:z.number().int().min(0).max(1000000), min_score:z.number().int().min(0).max(100000), max_daily_earnings:z.number().int().min(0).max(100000000) })),
-    game_ad_rules: z.object({ before_enabled:z.boolean(), after_enabled:z.boolean(), before_every_games:z.number().int().min(1).max(1000), after_every_games:z.number().int().min(1).max(1000) }),
+    per_game_settings: z.record(
+      z.string(),
+      z.object({
+        enabled: z.boolean(),
+        daily_plays: z.number().int().min(0).max(10000),
+        reward_per_point: z.number().int().min(0).max(1000000),
+        min_score: z.number().int().min(0).max(100000),
+        max_daily_earnings: z.number().int().min(0).max(100000000),
+      }),
+    ),
+    game_ad_rules: z.object({
+      before_enabled: z.boolean(),
+      after_enabled: z.boolean(),
+      before_every_games: z.number().int().min(1).max(1000),
+      after_every_games: z.number().int().min(1).max(1000),
+    }),
     refill_ad_enabled: z.boolean(),
     refill_daily_uses: z.number().int().min(0).max(10000),
     refill_amount: z.number().int().min(0).max(100000000),
@@ -49,12 +81,22 @@ export const settingsPatch = z
     energy_regen_seconds: z.number().int().min(1).max(3600),
     base_tap_power: z.number().int().min(1),
     base_energy_max: z.number().int().min(1),
+    game_ads_enabled: z.boolean(),
+    show_proofs: z.boolean(),
+    game_ad_primary_network: adNetworkKey,
+    game_ad_backup_network: adNetworkKey,
+    ad_networks: z.record(adNetworkKey, adNetworkConfig),
+    custom_payout_proofs: z.array(payoutProof).max(500),
   })
   .partial();
 
 export const taskInput = z.object({
   id: z.string().uuid().optional(),
-  slug: z.string().min(2).max(60).regex(/^[a-z0-9_-]+$/, "lowercase letters, numbers, - and _ only"),
+  slug: z
+    .string()
+    .min(2)
+    .max(60)
+    .regex(/^[a-z0-9_-]+$/, "lowercase letters, numbers, - and _ only"),
   title: z.string().min(2).max(120),
   description: z.string().max(400).nullable().optional(),
   task_type: z.string().min(2).max(40),

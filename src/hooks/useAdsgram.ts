@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef } from "react";
 import type { AdsgramController } from "@/lib/telegram-types";
 import { useSettings } from "./useProfile";
 import { requestAdConsent } from "./useAdConsent";
-
+import { AD_NETWORK_KEYS, type AdNetworkKey } from "@/lib/settings-types";
 
 export function useAdsgram() {
   const settings = useSettings();
@@ -37,7 +37,7 @@ export function useAdsgram() {
 
   useEffect(() => {
     const miniAppId = String(settings.adsgalaxy_placement_id ?? "").trim();
-    if (!/^\\d+$/.test(miniAppId)) return;
+    if (!/^\d+$/.test(miniAppId)) return;
     const scriptId = "tapstar-adsgalaxy-sdk";
     if (document.getElementById(scriptId)) return;
     const script = document.createElement("script");
@@ -95,29 +95,86 @@ export function useAdsgram() {
     return false;
   }, [settings.ads_enabled, settings.ad_network_primary, showAdsgram, showMonetag]);
 
-
   const showAdsGalaxy = useCallback(async (): Promise<boolean> => {
-    if (!settings.ad_providers?.adsgalaxy || !/^\\d+$/.test(String(settings.adsgalaxy_placement_id ?? ""))) return false;
+    if (
+      !settings.ad_providers?.adsgalaxy ||
+      !/^\d+$/.test(String(settings.adsgalaxy_placement_id ?? ""))
+    )
+      return false;
     const show = (window as unknown as { showAdsGalaxy?: () => Promise<unknown> }).showAdsGalaxy;
     if (typeof show !== "function") return false;
-    try { await show(); return true; } catch (e) { console.warn("AdsGalaxy show failed:", e); return false; }
+    try {
+      await show();
+      return true;
+    } catch (e) {
+      console.warn("AdsGalaxy show failed:", e);
+      return false;
+    }
   }, [settings.ad_providers, settings.adsgalaxy_placement_id]);
 
+  type Shown = { network: AdNetworkKey; durationMs: number };
+  const runners = useCallback(
+    (): Record<AdNetworkKey, () => Promise<boolean>> => ({
+      adsgram: showAdsgram,
+      monetag: showMonetag,
+      adsgalaxy: showAdsGalaxy,
+    }),
+    [showAdsgram, showMonetag, showAdsGalaxy],
+  );
+
+  /** Try providers in order, with a 20s safety timeout each, and report which one served. */
+  const tryProviders = useCallback(
+    async (order: AdNetworkKey[]): Promise<Shown | null> => {
+      const run = runners();
+      for (const key of order) {
+        if (settings.ad_providers?.[key] === false) continue;
+        if (key === "adsgalaxy" && !settings.ad_providers?.adsgalaxy) continue;
+        const started = Date.now();
+        const ok = await Promise.race([
+          run[key]().catch(() => false),
+          new Promise<boolean>((r) => setTimeout(() => r(false), 20000)),
+        ]);
+        if (ok) return { network: key, durationMs: Date.now() - started };
+      }
+      return null;
+    },
+    [runners, settings.ad_providers],
+  );
+
+  /** Provider order for game ads: the admin's first + backup choice, then any other enabled provider. */
+  const gameOrder = useCallback((): AdNetworkKey[] => {
+    const first = settings.game_ad_primary_network ?? "adsgram";
+    const backup = settings.game_ad_backup_network ?? "monetag";
+    return [...new Set<AdNetworkKey>([first, backup, ...AD_NETWORK_KEYS])];
+  }, [settings.game_ad_primary_network, settings.game_ad_backup_network]);
+
+  /** Rewarded ad that reports which network served it (for per-network rewards and stats). */
+  const showAdDetailed = useCallback(async (): Promise<Shown | null> => {
+    if (!settings.ads_enabled) return null;
+    if (!(await requestAdConsent())) return null;
+    return tryProviders(["adsgram", "monetag"]);
+  }, [settings.ads_enabled, tryProviders]);
+
   const showGameAd = useCallback(async (): Promise<boolean> => {
-    if (!settings.ads_enabled) return false;
+    if (!settings.ads_enabled || settings.game_ads_enabled === false) return false;
     try {
       if (!(await requestAdConsent())) return false;
     } catch {
       return false;
     }
-    const order = [
-      ...(settings.ad_providers?.adsgram !== false ? [showAdsgram] : []),
-      ...(settings.ad_providers?.monetag !== false ? [showMonetag] : []),
-      ...(settings.ad_providers?.adsgalaxy ? [showAdsGalaxy] : []),
-    ];
-    for (const fn of order) if (await fn()) return true;
-    return false;
-  }, [settings.ads_enabled, settings.ad_providers, showAdsgram, showMonetag, showAdsGalaxy]);
+    return (await tryProviders(gameOrder())) !== null;
+  }, [settings.ads_enabled, settings.game_ads_enabled, tryProviders, gameOrder]);
 
-  return { showAd, showGameAd };
+  /** In-game ad break: returns the serving network and how long the ad played, or null when no ad was available. */
+  const showGameAdBreak = useCallback(async (): Promise<Shown | null> => {
+    if (!settings.ads_enabled || settings.game_ads_enabled === false) return null;
+    try {
+      if (!(await requestAdConsent())) return null;
+    } catch {
+      return null;
+    }
+    return tryProviders(gameOrder());
+  }, [settings.ads_enabled, settings.game_ads_enabled, tryProviders, gameOrder]);
+
+  return { showAd, showAdDetailed, showGameAd, showGameAdBreak };
 }

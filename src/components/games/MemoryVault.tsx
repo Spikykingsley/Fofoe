@@ -9,16 +9,39 @@ const PADS = [
   "from-fuchsia-400 to-purple-600",
 ];
 
-export function MemoryVault({ onEnd }: { onEnd: (score: number) => void }) {
+export function MemoryVault({
+  onEnd,
+  paused = false,
+}: {
+  onEnd: (score: number) => void;
+  paused?: boolean;
+}) {
   const [seq, setSeq] = useState<number[]>([]);
   const [flash, setFlash] = useState(-1);
   const [showing, setShowing] = useState(true);
   const [step, setStep] = useState(0);
   const ended = useRef(false);
+  const pausedRef = useRef(paused);
+  const wasPaused = useRef(false);
+  pausedRef.current = paused;
+
+  // After an ad break, replay the current sequence so nothing was missed.
+  useEffect(() => {
+    if (paused) {
+      wasPaused.current = true;
+      return;
+    }
+    if (wasPaused.current && !ended.current) {
+      wasPaused.current = false;
+      setSeq((s) => [...s]);
+    }
+  }, [paused]);
 
   useEffect(() => {
     setSeq([Math.floor(Math.random() * 4)]);
-    return () => { ended.current = true; };
+    return () => {
+      ended.current = true;
+    };
   }, []);
 
   useEffect(() => {
@@ -33,14 +56,17 @@ export function MemoryVault({ onEnd }: { onEnd: (score: number) => void }) {
       i += 1;
       if (i >= seq.length) {
         clearInterval(id);
-        setTimeout(() => { setShowing(false); setStep(0); }, speed);
+        setTimeout(() => {
+          setShowing(false);
+          setStep(0);
+        }, speed);
       }
     }, speed);
     return () => clearInterval(id);
   }, [seq]);
 
   function press(i: number) {
-    if (showing || ended.current) return;
+    if (showing || ended.current || pausedRef.current) return;
     if (seq[step] !== i) {
       haptic("error");
       ended.current = true;
@@ -63,7 +89,9 @@ export function MemoryVault({ onEnd }: { onEnd: (score: number) => void }) {
   return (
     <div className="space-y-3">
       <div className="flex justify-between text-xs text-muted-foreground">
-        <span>Level: <span className="font-bold text-foreground tabular-nums">{seq.length}</span></span>
+        <span>
+          Level: <span className="font-bold text-foreground tabular-nums">{seq.length}</span>
+        </span>
         <span>{showing ? "Watch…" : "Your turn"}</span>
       </div>
       <div className="grid grid-cols-2 gap-2">

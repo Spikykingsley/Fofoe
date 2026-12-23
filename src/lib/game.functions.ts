@@ -46,7 +46,6 @@ function shapeProfile(p: ProfileRow) {
   };
 }
 
-
 export const authenticateUser = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => initDataInput.parse(d))
   .handler(async ({ data }) => {
@@ -104,17 +103,17 @@ export const claimAdReward = createServerFn({ method: "POST" })
       .object({
         initData: z.string(),
         ad_type: z.enum(["coin_reward", "energy_refill", "daily_double"]),
+        network: z.enum(["adsgram", "monetag", "adsgalaxy"]).optional(),
       })
       .parse(d),
   )
   .handler(async ({ data }) => {
-    const [{ profile }, settings] = await Promise.all([
-      loadProfile(data.initData),
-      getSettings(),
-    ]);
+    const [{ profile }, settings] = await Promise.all([loadProfile(data.initData), getSettings()]);
     if (!settings.ads_enabled) throw new Error("Ads are currently disabled.");
-    if (settings.ad_placements?.watch_earn === false) throw new Error("Watch & Earn adverts are currently disabled.");
-    if (data.ad_type === "energy_refill" && settings.refill_ad_enabled === false) throw new Error("Watch Ads to Refill is currently disabled.");
+    if (settings.ad_placements?.watch_earn === false)
+      throw new Error("Watch & Earn adverts are currently disabled.");
+    if (data.ad_type === "energy_refill" && settings.refill_ad_enabled === false)
+      throw new Error("Watch Ads to Refill is currently disabled.");
 
     // Admin-configurable cooldown per ad placement
     const cooldownSeconds =
@@ -152,26 +151,42 @@ export const claimAdReward = createServerFn({ method: "POST" })
 
     let refillCount = 0;
     if (data.ad_type === "energy_refill") {
-      const { count } = await supabaseAdmin.from("ad_views").select("id", { count: "exact", head: true }).eq("profile_id", profile.id).eq("ad_type", "energy_refill").gte("created_at", new Date(Date.now() - 86400000).toISOString());
+      const { count } = await supabaseAdmin
+        .from("ad_views")
+        .select("id", { count: "exact", head: true })
+        .eq("profile_id", profile.id)
+        .eq("ad_type", "energy_refill")
+        .gte("created_at", new Date(Date.now() - 86400000).toISOString());
       refillCount = count ?? 0;
-      if (settings.refill_daily_uses > 0 && refillCount >= settings.refill_daily_uses) throw new Error("Daily refill advert limit reached.");
+      if (settings.refill_daily_uses > 0 && refillCount >= settings.refill_daily_uses)
+        throw new Error("Daily refill advert limit reached.");
       const refillUnit = Number(settings.refill_amount || profile.energy_max);
-      if (settings.refill_daily_max > 0 && refillCount * refillUnit >= settings.refill_daily_max) throw new Error("Daily refill maximum reached.");
+      if (settings.refill_daily_max > 0 && refillCount * refillUnit >= settings.refill_daily_max)
+        throw new Error("Daily refill maximum reached.");
     }
     let update: Record<string, any> = {};
     let rewardCoins = 0;
 
     if (data.ad_type === "coin_reward") {
-      rewardCoins = Number(settings.ad_coin_reward);
+      const perNetwork = data.network
+        ? Number(settings.ad_networks?.[data.network]?.reward_coins ?? 0)
+        : 0;
+      rewardCoins = perNetwork > 0 ? perNetwork : Number(settings.ad_coin_reward);
       update = {
         coins: profile.coins + rewardCoins,
         total_earned: profile.total_earned + rewardCoins,
       };
     } else if (data.ad_type === "energy_refill") {
       const refillUnit = Number(settings.refill_amount || profile.energy_max);
-      const remainingDaily = settings.refill_daily_max > 0 ? Math.max(0, Number(settings.refill_daily_max) - refillCount * refillUnit) : refillUnit;
+      const remainingDaily =
+        settings.refill_daily_max > 0
+          ? Math.max(0, Number(settings.refill_daily_max) - refillCount * refillUnit)
+          : refillUnit;
       update = {
-        energy: Math.min(profile.energy_max, computeEnergy(profile) + Math.min(refillUnit, remainingDaily)),
+        energy: Math.min(
+          profile.energy_max,
+          computeEnergy(profile) + Math.min(refillUnit, remainingDaily),
+        ),
         energy_updated_at: new Date().toISOString(),
       };
     }
@@ -180,6 +195,7 @@ export const claimAdReward = createServerFn({ method: "POST" })
       profile_id: profile.id,
       ad_type: data.ad_type,
       reward_coins: rewardCoins,
+      block_id: data.network ?? null,
     });
 
     if (Object.keys(update).length) {
@@ -193,6 +209,101 @@ export const claimAdReward = createServerFn({ method: "POST" })
       return { profile: shapeProfile(updated as ProfileRow), reward: rewardCoins };
     }
     return { profile: shapeProfile(profile), reward: rewardCoins };
+  });
+
+// In-game ad break (Fofo Gemstone style): the game pauses, an ad plays, and
+// the player is credited the network's "Coins per in-game ad". The admin's
+// switches, daily limit, cooldown and minimum watch time are enforced here.
+export const recordGameAdView = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) =>
+    z
+      .object({
+        initData: z.string(),
+        network: z.enum(["adsgram", "monetag", "adsgalaxy"]),
+        duration_ms: z.number().int().min(0).max(3600000),
+        game: z.enum(["reflex", "memory", "math", "dodge"]).optional(),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data }) => {
+    const [{ profile }, settings] = await Promise.all([loadProfile(data.initData), getSettings()]);
+    if (!settings.ads_enabled || settings.game_ads_enabled === false)
+      return {
+        credited: false,
+        reward: 0,
+        reason: "Ads on games are turned off.",
+        profile: shapeProfile(profile),
+      };
+    if (settings.ad_providers?.[data.network] === false)
+      return {
+        credited: false,
+        reward: 0,
+        reason: "This ad network is turned off.",
+        profile: shapeProfile(profile),
+      };
+    const net = settings.ad_networks[data.network];
+    if (data.duration_ms < Number(net.min_watch_seconds) * 1000) {
+      return {
+        credited: false,
+        reward: 0,
+        reason: `Watch at least ${net.min_watch_seconds}s for the ad to count.`,
+        profile: shapeProfile(profile),
+      };
+    }
+    const since = new Date(Date.now() - 86400000).toISOString();
+    const [{ count: today }, { data: last }] = await Promise.all([
+      supabaseAdmin
+        .from("ad_views")
+        .select("id", { count: "exact", head: true })
+        .eq("profile_id", profile.id)
+        .eq("ad_type", "game_ad")
+        .eq("block_id", data.network)
+        .gte("created_at", since),
+      supabaseAdmin
+        .from("ad_views")
+        .select("created_at")
+        .eq("profile_id", profile.id)
+        .eq("ad_type", "game_ad")
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle(),
+    ]);
+    let reward = Number(net.game_reward_coins);
+    let reason: string | null = null;
+    if (Number(net.daily_limit) > 0 && (today ?? 0) >= Number(net.daily_limit)) {
+      reward = 0;
+      reason = "Daily in-game ad reward limit reached.";
+    }
+    if (
+      reward > 0 &&
+      last &&
+      Number(net.cooldown_seconds) > 0 &&
+      Date.now() - new Date(last.created_at).getTime() < Number(net.cooldown_seconds) * 1000
+    ) {
+      reward = 0;
+      reason = "Ad reward cooldown is still running.";
+    }
+
+    await supabaseAdmin
+      .from("ad_views")
+      .insert({
+        profile_id: profile.id,
+        ad_type: "game_ad",
+        reward_coins: reward,
+        block_id: data.network,
+      });
+    if (reward <= 0) return { credited: false, reward: 0, reason, profile: shapeProfile(profile) };
+    const { data: updated, error } = await supabaseAdmin
+      .from("profiles")
+      .update({
+        coins: profile.coins + reward,
+        total_earned: profile.total_earned + reward,
+      } as never)
+      .eq("id", profile.id)
+      .select("*")
+      .single();
+    if (error) throw error;
+    return { credited: true, reward, reason: null, profile: shapeProfile(updated as ProfileRow) };
   });
 
 // Buy upgrades (spend coins for permanent stat increases)
@@ -269,8 +380,7 @@ export const claimDailyCheckin = createServerFn({ method: "POST" })
       throw new Error("Already claimed today. Come back tomorrow.");
     }
     const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
-    const nextStreak =
-      profile.last_checkin_date === yesterday ? profile.daily_streak + 1 : 1;
+    const nextStreak = profile.last_checkin_date === yesterday ? profile.daily_streak + 1 : 1;
     const dayIndex = (nextStreak - 1) % DAILY_REWARDS.length;
     const reward = DAILY_REWARDS[dayIndex];
 
@@ -444,10 +554,7 @@ export const getReferrals = createServerFn({ method: "POST" })
 export const getWithdrawals = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => initDataInput.parse(d))
   .handler(async ({ data }) => {
-    const [{ profile }, settings] = await Promise.all([
-      loadProfile(data.initData),
-      getSettings(),
-    ]);
+    const [{ profile }, settings] = await Promise.all([loadProfile(data.initData), getSettings()]);
     const { data: rows } = await supabaseAdmin
       .from("withdrawals")
       .select("*")
@@ -538,7 +645,10 @@ export const requestWithdrawal = createServerFn({ method: "POST" })
 
     const { data: updated, error } = await supabaseAdmin
       .from("profiles")
-      .update({ coins: profile.coins - coinsCost, ...(tonWallet ? { ton_wallet: tonWallet } : {}) } as never)
+      .update({
+        coins: profile.coins - coinsCost,
+        ...(tonWallet ? { ton_wallet: tonWallet } : {}),
+      } as never)
       .eq("id", profile.id)
       .eq("coins", profile.coins) // optimistic guard
       .select("*")
@@ -585,10 +695,7 @@ const GAME_MAX_SCORE: Record<string, number> = {
 export const getGameStats = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => initDataInput.parse(d))
   .handler(async ({ data }) => {
-    const [{ profile }, settings] = await Promise.all([
-      loadProfile(data.initData),
-      getSettings(),
-    ]);
+    const [{ profile }, settings] = await Promise.all([loadProfile(data.initData), getSettings()]);
     const since = new Date(Date.now() - 86400000).toISOString();
     const { data: rows } = await supabaseAdmin
       .from("game_scores")
@@ -633,22 +740,31 @@ export const claimGameReward = createServerFn({ method: "POST" })
       .parse(d),
   )
   .handler(async ({ data }) => {
-    const [{ profile }, settings] = await Promise.all([
-      loadProfile(data.initData),
-      getSettings(),
-    ]);
+    const [{ profile }, settings] = await Promise.all([loadProfile(data.initData), getSettings()]);
     if (!settings.games_enabled) throw new Error("Mini-games are currently disabled.");
 
     const score = Math.min(data.score, GAME_MAX_SCORE[data.game] ?? 0);
     const gameSettings = settings.per_game_settings?.[data.game];
-    if (gameSettings?.enabled === false) throw new Error("This game is currently disabled by the admin.");
+    if (gameSettings?.enabled === false)
+      throw new Error("This game is currently disabled by the admin.");
     if (settings.game_play_limits_enabled) {
       const since = new Date(Date.now() - 86400000).toISOString();
-      const { count: plays } = await supabaseAdmin.from("game_scores").select("id", { count: "exact", head: true }).eq("profile_id", profile.id).eq("game", data.game).gte("created_at", since);
-      if (Number(gameSettings?.daily_plays ?? 0) > 0 && (plays ?? 0) >= Number(gameSettings.daily_plays)) throw new Error("This game daily play limit has been reached.");
+      const { count: plays } = await supabaseAdmin
+        .from("game_scores")
+        .select("id", { count: "exact", head: true })
+        .eq("profile_id", profile.id)
+        .eq("game", data.game)
+        .gte("created_at", since);
+      if (
+        Number(gameSettings?.daily_plays ?? 0) > 0 &&
+        (plays ?? 0) >= Number(gameSettings.daily_plays)
+      )
+        throw new Error("This game daily play limit has been reached.");
     }
     let reward = settings.game_controls_enabled
-      ? (score >= Number(gameSettings?.min_score ?? 0) ? Math.floor(score * Number(gameSettings?.reward_per_point ?? GAME_RATE[data.game] ?? 0)) : 0)
+      ? score >= Number(gameSettings?.min_score ?? 0)
+        ? Math.floor(score * Number(gameSettings?.reward_per_point ?? GAME_RATE[data.game] ?? 0))
+        : 0
       : Math.floor(score * (GAME_RATE[data.game] ?? 0));
 
     // Enforce the admin-configurable 24h coin cap for games.
@@ -660,17 +776,25 @@ export const claimGameReward = createServerFn({ method: "POST" })
         .select("reward_coins")
         .eq("profile_id", profile.id)
         .gte("created_at", since);
-      const earned = (rows ?? []).reduce(
-        (s: number, r: any) => s + Number(r.reward_coins ?? 0),
-        0,
-      );
+      const earned = (rows ?? []).reduce((s: number, r: any) => s + Number(r.reward_coins ?? 0), 0);
       reward = Math.max(0, Math.min(reward, cap - earned));
     }
     if (settings.game_controls_enabled && Number(gameSettings?.max_daily_earnings ?? 0) > 0) {
       const since = new Date(Date.now() - 86400000).toISOString();
-      const { data: ownRows } = await supabaseAdmin.from("game_scores").select("reward_coins").eq("profile_id", profile.id).eq("game", data.game).gte("created_at", since);
-      const alreadyEarned = (ownRows ?? []).reduce((sum: number, row: any) => sum + Number(row.reward_coins ?? 0), 0);
-      reward = Math.max(0, Math.min(reward, Number(gameSettings.max_daily_earnings) - alreadyEarned));
+      const { data: ownRows } = await supabaseAdmin
+        .from("game_scores")
+        .select("reward_coins")
+        .eq("profile_id", profile.id)
+        .eq("game", data.game)
+        .gte("created_at", since);
+      const alreadyEarned = (ownRows ?? []).reduce(
+        (sum: number, row: any) => sum + Number(row.reward_coins ?? 0),
+        0,
+      );
+      reward = Math.max(
+        0,
+        Math.min(reward, Number(gameSettings.max_daily_earnings) - alreadyEarned),
+      );
     }
 
     await supabaseAdmin.from("game_scores").insert({
@@ -696,7 +820,6 @@ export const claimGameReward = createServerFn({ method: "POST" })
     if (error) throw error;
     return { profile: shapeProfile(updated as ProfileRow), reward, capped: false, score };
   });
-
 
 /**
  * Single round-trip boot: profile + public settings + admin flag.

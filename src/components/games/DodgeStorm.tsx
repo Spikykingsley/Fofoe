@@ -4,7 +4,13 @@ import { haptic } from "@/hooks/useTelegram";
 
 type Block = { id: number; x: number; y: number; w: number; v: number };
 
-export function DodgeStorm({ onEnd }: { onEnd: (score: number) => void }) {
+export function DodgeStorm({
+  onEnd,
+  paused = false,
+}: {
+  onEnd: (score: number) => void;
+  paused?: boolean;
+}) {
   const areaRef = useRef<HTMLDivElement | null>(null);
   const [playerX, setPlayerX] = useState(50);
   const [blocks, setBlocks] = useState<Block[]>([]);
@@ -12,6 +18,8 @@ export function DodgeStorm({ onEnd }: { onEnd: (score: number) => void }) {
   const px = useRef(50);
   const scoreRef = useRef(0);
   const ended = useRef(false);
+  const pausedRef = useRef(paused);
+  pausedRef.current = paused;
 
   useEffect(() => {
     let raf = 0;
@@ -24,6 +32,10 @@ export function DodgeStorm({ onEnd }: { onEnd: (score: number) => void }) {
       const dt = Math.min(48, now - last);
       last = now;
       if (ended.current) return;
+      if (pausedRef.current) {
+        raf = requestAnimationFrame(loop);
+        return;
+      }
       spawn += dt;
       const difficulty = 1 + scoreRef.current * 0.06;
       if (spawn > Math.max(220, 620 - scoreRef.current * 14)) {
@@ -54,7 +66,10 @@ export function DodgeStorm({ onEnd }: { onEnd: (score: number) => void }) {
       raf = requestAnimationFrame(loop);
     };
     raf = requestAnimationFrame(loop);
-    return () => { ended.current = true; cancelAnimationFrame(raf); };
+    return () => {
+      ended.current = true;
+      cancelAnimationFrame(raf);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -70,13 +85,17 @@ export function DodgeStorm({ onEnd }: { onEnd: (score: number) => void }) {
   return (
     <div className="space-y-3">
       <div className="flex justify-between text-xs text-muted-foreground">
-        <span>Dodged: <span className="font-bold text-foreground tabular-nums">{score}</span></span>
+        <span>
+          Dodged: <span className="font-bold text-foreground tabular-nums">{score}</span>
+        </span>
         <span>Drag to move</span>
       </div>
       <div
         ref={areaRef}
         onPointerDown={(e) => move(e.clientX)}
-        onPointerMove={(e) => { if (e.buttons || e.pointerType === "touch") move(e.clientX); }}
+        onPointerMove={(e) => {
+          if (e.buttons || e.pointerType === "touch") move(e.clientX);
+        }}
         onTouchMove={(e) => move(e.touches[0]!.clientX)}
         className="relative h-72 touch-none overflow-hidden rounded-2xl bg-black/40 ring-1 ring-white/10"
       >

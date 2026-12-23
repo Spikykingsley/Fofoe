@@ -1,6 +1,6 @@
 // Server-only settings + admin helpers.
 import { supabaseAdmin as _admin } from "@/integrations/supabase/client.server";
-import { DEFAULT_SETTINGS, type AppSettings } from "./settings-types";
+import { DEFAULT_SETTINGS, normalizeAdNetworks, type AppSettings } from "./settings-types";
 
 const supabaseAdmin = _admin as any;
 
@@ -15,7 +15,17 @@ export async function getSettings(force = false): Promise<AppSettings> {
     .eq("id", true)
     .maybeSingle();
   if (error) throw new Error(error.message);
-  const value: AppSettings = { ...DEFAULT_SETTINGS, ...(data ?? {}) };
+  const merged: AppSettings = { ...DEFAULT_SETTINGS, ...(data ?? {}) };
+  // Columns that are missing or NULL fall back to defaults.
+  for (const [k, v] of Object.entries(merged))
+    if (v === null && k !== "announcement") (merged as any)[k] = (DEFAULT_SETTINGS as any)[k];
+  const value: AppSettings = {
+    ...merged,
+    ad_networks: normalizeAdNetworks(merged.ad_networks),
+    custom_payout_proofs: Array.isArray(merged.custom_payout_proofs)
+      ? merged.custom_payout_proofs
+      : [],
+  };
   cache = { at: Date.now(), value };
   return value;
 }

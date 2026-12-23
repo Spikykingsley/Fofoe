@@ -7,8 +7,22 @@ export type AppSettings = {
   adsgalaxy_placement_id: string;
   game_controls_enabled: boolean;
   game_play_limits_enabled: boolean;
-  per_game_settings: Record<string, { enabled: boolean; daily_plays: number; reward_per_point: number; min_score: number; max_daily_earnings: number }>;
-  game_ad_rules: { before_enabled: boolean; after_enabled: boolean; before_every_games: number; after_every_games: number };
+  per_game_settings: Record<
+    string,
+    {
+      enabled: boolean;
+      daily_plays: number;
+      reward_per_point: number;
+      min_score: number;
+      max_daily_earnings: number;
+    }
+  >;
+  game_ad_rules: {
+    before_enabled: boolean;
+    after_enabled: boolean;
+    before_every_games: number;
+    after_every_games: number;
+  };
   refill_ad_enabled: boolean;
   refill_daily_uses: number;
   refill_amount: number;
@@ -45,19 +59,118 @@ export type AppSettings = {
   announcement: string | null;
   ai_admin_enabled: boolean;
   ai_admin_autonomous: boolean;
+  /** Gemstone-style controls */
+  game_ads_enabled: boolean;
+  show_proofs: boolean;
+  game_ad_primary_network: AdNetworkKey;
+  game_ad_backup_network: AdNetworkKey;
+  ad_networks: Record<AdNetworkKey, AdNetworkConfig>;
+  custom_payout_proofs: PayoutProof[];
 };
 
+export const AD_NETWORK_KEYS = ["adsgram", "monetag", "adsgalaxy"] as const;
+export type AdNetworkKey = (typeof AD_NETWORK_KEYS)[number];
+export const AD_NETWORK_NAMES: Record<AdNetworkKey, string> = {
+  adsgram: "AdsGram",
+  monetag: "Monetag",
+  adsgalaxy: "AdsGalaxy",
+};
+
+/** Per-network ad card settings (same fields as the Fofo Gemstone ad cards). */
+export type AdNetworkConfig = {
+  daily_limit: number; // in-game ads per user per day for this network (0 = unlimited)
+  cooldown_seconds: number; // minimum seconds between rewarded in-game ads
+  reward_coins: number; // Watch & Earn coins for this network (0 = use the global coin reward)
+  interval_seconds: number; // in-game popup every N seconds (0 = no popup)
+  game_reward_coins: number; // coins credited per completed in-game ad
+  min_watch_seconds: number; // ad must play at least this long to count
+};
+
+/** One payout proof row. p=id, d=date, r=recipient, t=TON amount, m=coins, x=tx hash or link. */
+export type PayoutProof = { p: number; d: string; r: string; t: number; m?: number; x: string };
+
+export const DEFAULT_AD_NETWORKS: Record<AdNetworkKey, AdNetworkConfig> = {
+  adsgram: {
+    daily_limit: 40,
+    cooldown_seconds: 30,
+    reward_coins: 0,
+    interval_seconds: 60,
+    game_reward_coins: 100,
+    min_watch_seconds: 5,
+  },
+  monetag: {
+    daily_limit: 40,
+    cooldown_seconds: 30,
+    reward_coins: 0,
+    interval_seconds: 60,
+    game_reward_coins: 100,
+    min_watch_seconds: 5,
+  },
+  adsgalaxy: {
+    daily_limit: 40,
+    cooldown_seconds: 30,
+    reward_coins: 0,
+    interval_seconds: 60,
+    game_reward_coins: 100,
+    min_watch_seconds: 5,
+  },
+};
 
 export const DEFAULT_SETTINGS: AppSettings = {
   ad_network_primary: "adsgram",
-  ad_placements: { home: true, game_start: false, during_game: false, game_reward: false, after_game: false, tasks: false, watch_earn: true, withdrawal: false, interstitial: false, banner: false },
+  ad_placements: {
+    home: true,
+    game_start: false,
+    during_game: false,
+    game_reward: false,
+    after_game: false,
+    tasks: false,
+    watch_earn: true,
+    withdrawal: false,
+    interstitial: false,
+    banner: false,
+  },
   ad_providers: { adsgram: true, monetag: true, adsgalaxy: true },
   ad_provider_order: ["adsgram", "monetag", "adsgalaxy"],
   adsgalaxy_placement_id: "",
   game_controls_enabled: false,
   game_play_limits_enabled: false,
-  per_game_settings: { reflex: { enabled:true, daily_plays: 0, reward_per_point: 12, min_score: 0, max_daily_earnings: 0 }, memory: { enabled:true, daily_plays: 0, reward_per_point: 60, min_score: 0, max_daily_earnings: 0 }, math: { enabled:true, daily_plays: 0, reward_per_point: 25, min_score: 0, max_daily_earnings: 0 }, dodge: { enabled:true, daily_plays: 0, reward_per_point: 8, min_score: 0, max_daily_earnings: 0 } },
-  game_ad_rules: { before_enabled: false, after_enabled: false, before_every_games: 1, after_every_games: 1 },
+  per_game_settings: {
+    reflex: {
+      enabled: true,
+      daily_plays: 0,
+      reward_per_point: 12,
+      min_score: 0,
+      max_daily_earnings: 0,
+    },
+    memory: {
+      enabled: true,
+      daily_plays: 0,
+      reward_per_point: 60,
+      min_score: 0,
+      max_daily_earnings: 0,
+    },
+    math: {
+      enabled: true,
+      daily_plays: 0,
+      reward_per_point: 25,
+      min_score: 0,
+      max_daily_earnings: 0,
+    },
+    dodge: {
+      enabled: true,
+      daily_plays: 0,
+      reward_per_point: 8,
+      min_score: 0,
+      max_daily_earnings: 0,
+    },
+  },
+  game_ad_rules: {
+    before_enabled: false,
+    after_enabled: false,
+    before_every_games: 1,
+    after_every_games: 1,
+  },
   refill_ad_enabled: true,
   refill_daily_uses: 0,
   refill_amount: 0,
@@ -94,9 +207,24 @@ export const DEFAULT_SETTINGS: AppSettings = {
   announcement: null,
   ai_admin_enabled: true,
   ai_admin_autonomous: false,
+  game_ads_enabled: true,
+  show_proofs: false,
+  game_ad_primary_network: "adsgram",
+  game_ad_backup_network: "monetag",
+  ad_networks: DEFAULT_AD_NETWORKS,
+  custom_payout_proofs: [],
 };
 
-
+/** Merge stored per-network settings over defaults so missing keys never break the UI. */
+export function normalizeAdNetworks(value: unknown): Record<AdNetworkKey, AdNetworkConfig> {
+  const stored = (value && typeof value === "object" ? value : {}) as Record<
+    string,
+    Partial<AdNetworkConfig>
+  >;
+  const out = {} as Record<AdNetworkKey, AdNetworkConfig>;
+  for (const k of AD_NETWORK_KEYS) out[k] = { ...DEFAULT_AD_NETWORKS[k], ...(stored[k] ?? {}) };
+  return out;
+}
 
 export type TaskRow = {
   id: string;
