@@ -969,6 +969,21 @@ function HomeAdCardEditor({
           />
         )}
       </div>
+      <div className="flex items-center justify-between rounded-lg border border-border px-3 py-2">
+        <div className="pr-3">
+          <div className="text-xs font-semibold">Backup advert</div>
+          <div className="text-[10px] text-muted-foreground">
+            {card.fallback_enabled !== false
+              ? "If this placement has no ad, try another enabled network."
+              : "If this placement has no ad, keep the card waiting and do not switch networks."}
+          </div>
+        </div>
+        <Switch
+          checked={card.fallback_enabled !== false}
+          disabled={save.isPending}
+          onCheckedChange={(v) => setCard({ ...card, fallback_enabled: v })}
+        />
+      </div>
       {!networkOn(card.network) && (
         <p className="text-[11px] text-amber-400">
           {AD_NETWORK_NAMES[card.network]} is switched off, so this card will use another active
