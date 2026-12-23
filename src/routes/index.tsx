@@ -157,7 +157,7 @@ function Game() {
     haptic("light");
     setWatching(kind);
     try {
-      const shown = await showPlacementAd(card.network, card.block_id);
+      const shown = await showPlacementAd(card.network, card.block_id, card.fallback_enabled !== false);
       if (!shown) {
         toast.info("No ad is available right now from any network. Please try again later.");
         return;
