@@ -819,9 +819,7 @@ function HomeAdCardsAdmin({
       <div>
         <h2 className="font-bold">Home page ad cards</h2>
         <p className="mt-1 text-[11px] text-muted-foreground">
-          Choose which network each card uses and how many ads a player can watch on it per day. If
-          the chosen network has no ad, any other active network is used. If no network has an ad,
-          the player is told none is available.
+          Choose each card's ad network, placement ID, daily limit, reward and cooldown. Turn Backup advert on to try another enabled network when the chosen placement has no ad, or turn it off to wait for that placement.
         </p>
       </div>
       {(["bonus", "refill"] as const).map((k) => (
