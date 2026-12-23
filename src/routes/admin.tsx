@@ -26,6 +26,7 @@ import {
   type AdNetworkKey,
   type AppSettings,
   type PayoutProof,
+  type TaskAdCard,
   type TaskRow,
 } from "@/lib/settings-types";
 import {
@@ -551,6 +552,7 @@ function AdsPanel({
   const [primary, setPrimary] = useState<AdNetworkKey>(value.game_ad_primary_network ?? "adsgram");
   const [backup, setBackup] = useState<AdNetworkKey>(value.game_ad_backup_network ?? "monetag");
   const [placements, setPlacements] = useState(value.ad_placements ?? {});
+  const [taskAds, setTaskAds] = useState<TaskAdCard[]>(value.task_ad_cards ?? []);
   const [rules, setRules] = useState(value.game_ad_rules);
   const [refill, setRefill] = useState({
     refill_ad_enabled: value.refill_ad_enabled,
@@ -665,6 +667,35 @@ function AdsPanel({
             save.mutate({ patch: { ad_placements: placements }, label: "Placements saved" })
           }
         />
+      </Card>
+      <Card className="space-y-3">
+        <h2 className="font-bold">Task page — four Watch Ad cards</h2>
+        <p className="text-[11px] text-muted-foreground">Enable any card to show its name and Watch button on the Tasks page. Add the exact AdsGram block ID or Monetag zone ID for that card. Each card can use its own placement.</p>
+        {Array.from({ length: 4 }, (_, i) => {
+          const card = taskAds[i] ?? { slot: i + 1, enabled: false, name: `Ad ${i + 1}`, network: i < 2 ? "adsgram" as const : "monetag" as const, block_id: "" };
+          const update = (patch: Partial<TaskAdCard>) => setTaskAds((current) => {
+            const next = Array.from({ length: 4 }, (_, j) => current[j] ?? ({ slot: j + 1, enabled: false, name: `Ad ${j + 1}`, network: j < 2 ? "adsgram" as const : "monetag" as const, block_id: "" }));
+            next[i] = { ...next[i]!, ...patch, slot: i + 1 };
+            return next;
+          });
+          return (
+            <div key={i} className="rounded-xl border border-border p-3 space-y-2">
+              <div className="flex items-center justify-between">
+                <div className="text-sm font-semibold">Watch Ad Card {i + 1}</div>
+                <Switch checked={card.enabled} onCheckedChange={(v) => update({ enabled: v })} />
+              </div>
+              <Field label="Card name shown to players" value={card.name} onChange={(e) => update({ name: e.target.value })} />
+              <label className="block text-[10px] font-semibold text-muted-foreground">Ad network
+                <select className={select} value={card.network} onChange={(e) => update({ network: e.target.value as TaskAdCard["network"] })}>
+                  <option value="adsgram">AdsGram</option>
+                  <option value="monetag">Monetag</option>
+                </select>
+              </label>
+              <Field label={card.network === "adsgram" ? "AdsGram Block ID" : "Monetag Zone ID"} value={card.block_id} onChange={(e) => update({ block_id: e.target.value })} />
+            </div>
+          );
+        })}
+        <SaveButton busy={save.isPending} onClick={() => save.mutate({ patch: { task_ad_cards: taskAds }, label: "Task ad cards saved" })} />
       </Card>
       <Card>
         <h2 className="font-bold">Game advertising rules</h2>
@@ -1005,6 +1036,7 @@ function SettingsPanel({
       | "withdrawals_enabled"
       | "ton_withdrawals_enabled"
       | "show_proofs"
+      | "top_players_enabled"
       | "maintenance_mode"
       | "auto_interstitial_enabled",
   ) =>
@@ -1060,6 +1092,13 @@ function SettingsPanel({
           on={value.show_proofs === true}
           busy={save.isPending}
           onToggle={() => flip("show_proofs")}
+        />
+        <OnOff
+          title="Top Players menu"
+          hint="Hide or show the Top Players item in the player navigation."
+          on={value.top_players_enabled !== false}
+          busy={save.isPending}
+          onToggle={() => flip("top_players_enabled")}
         />
         <OnOff
           title="Maintenance Mode"
