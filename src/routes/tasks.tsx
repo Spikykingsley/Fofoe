@@ -1,10 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { CheckCircle2, Gift, ExternalLink, Flame, Camera, Clock, Hourglass, X } from "lucide-react";
+import { CheckCircle2, Gift, ExternalLink, Flame, Camera, Clock, Hourglass, X, PlayCircle } from "lucide-react";
 import { useTelegram, haptic } from "@/hooks/useTelegram";
 import { useProfile, setProfile, useSettings } from "@/hooks/useProfile";
-import { getTasks, completeTask, claimDailyCheckin } from "@/lib/game.functions";
+import { getTasks, completeTask, claimDailyCheckin, claimAdReward } from "@/lib/game.functions";
+import { useAdsgram } from "@/hooks/useAdsgram";
 import { Header } from "@/components/Header";
 import { BottomNav } from "@/components/BottomNav";
 import { formatNumber } from "@/lib/utils";
@@ -70,12 +71,14 @@ function TasksPage() {
   const tg = useTelegram();
   const profile = useProfile();
   const settings = useSettings();
+  const { showTaskAd } = useAdsgram();
   const qc = useQueryClient();
   const [visitedTasks, setVisitedTasks] = useState<Set<string>>(new Set());
   const [proofTask, setProofTask] = useState<UITask | null>(null);
   const [proofText, setProofText] = useState("");
   const [proofImage, setProofImage] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [watchingAd, setWatchingAd] = useState<number | null>(null);
 
   const tasksQuery = useQuery({
     queryKey: ["tasks", tg.initData],
@@ -122,6 +125,29 @@ function TasksPage() {
   const nextDay = alreadyCheckedIn
     ? profile.daily_streak
     : (profile.daily_streak % dailyRewards.length) + 1;
+
+  async function watchTaskAd(card: NonNullable<typeof settings.task_ad_cards>[number]) {
+    if (watchingAd !== null) return;
+    if (!card.block_id.trim()) {
+      toast.error(`Add a ${card.network === "adsgram" ? "AdsGram block" : "Monetag zone"} ID in Admin first.`);
+      return;
+    }
+    setWatchingAd(card.slot);
+    try {
+      const shown = await showTaskAd(card.network, card.block_id);
+      if (!shown) {
+        toast.info("No advert is available right now. Please try again later.");
+        return;
+      }
+      const result = await claimAdReward({ data: { initData: tg.initData, ad_type: "coin_reward", network: shown.network, placement: "tasks" } });
+      setProfile(result.profile);
+      toast.success(`+${formatNumber(result.reward)} coins from ${card.name}!`);
+    } catch (error) {
+      toast.error((error as Error).message || "The advert could not be completed.");
+    } finally {
+      setWatchingAd(null);
+    }
+  }
 
   function openLink(url: string, id: string) {
     const wa = window.Telegram?.WebApp;
@@ -186,6 +212,28 @@ function TasksPage() {
             </button>
           </div>
         </section>
+
+        {/* Admin-configured task advert cards */}
+        {settings.ad_placements?.tasks !== false && (settings.task_ad_cards ?? []).some((card) => card.enabled) && (
+          <section>
+            <h2 className="mb-2 flex items-center gap-2 text-lg font-bold"><PlayCircle className="h-5 w-5 text-primary" /> Watch Ads</h2>
+            <div className="grid grid-cols-2 gap-2">
+              {(settings.task_ad_cards ?? []).filter((card) => card.enabled).map((card) => (
+                <button
+                  key={card.slot}
+                  type="button"
+                  onClick={() => void watchTaskAd(card)}
+                  disabled={watchingAd !== null || !settings.ads_enabled || settings.ad_providers?.[card.network] === false}
+                  className="flex min-h-24 flex-col items-center justify-center gap-2 rounded-2xl card-glass p-3 text-center disabled:opacity-50"
+                >
+                  <PlayCircle className="h-6 w-6 text-primary" />
+                  <span className="text-sm font-bold">Watch {card.name}</span>
+                  <span className="text-[10px] text-muted-foreground">{watchingAd === card.slot ? "Opening advert…" : card.network === "adsgram" ? "AdsGram" : "Monetag"}</span>
+                </button>
+              ))}
+            </div>
+          </section>
+        )}
 
         {/* Quests */}
         <section>
