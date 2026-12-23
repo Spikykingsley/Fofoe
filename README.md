@@ -54,7 +54,7 @@ After Cloudflare assigns the production URL, update the URL variables and redepl
 2. Select the GitHub repository `Spikykingsley/Fofoe` and branch `main`.
 3. Use the following build settings:
    - Build command: `bun run build`
-   - Deploy command: leave empty initially if Cloudflare's TanStack/Nitro integration detects the generated Worker output automatically; otherwise follow the build log's generated Nitro deployment command.
+   - Deploy command: `npx nitro deploy --prebuilt`.
    - Root directory: `/`
 4. Add the variables listed in `.env.example` and the server-only secrets listed in this README. Do not expose `SUPABASE_SERVICE_ROLE_KEY` or `TELEGRAM_BOT_TOKEN) as `VITE_*` variables.
 5. Deploy once to receive the Worker URL. Then set `APP_URL`, `PUBLIC_APP_URL`, `VITE_APP_URL`, and `VITE_TONCONNECT_MANIFEST_URL` to that exact HTTPS URL (the manifest URL ends in `/tonconnect-manifest.json`) and redeploy.
