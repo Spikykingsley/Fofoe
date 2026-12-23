@@ -204,6 +204,7 @@ function Game() {
         </div>
 
         {/* Ad buttons */}
+        {settings.ad_placements?.watch_earn !== false && (
         <div className="grid grid-cols-2 gap-3">
           <button
             onClick={watchAdForCoins}
@@ -218,7 +219,7 @@ function Game() {
           </button>
           <button
             onClick={watchAdForEnergy}
-            disabled={adRewardMutation.isPending || profile.energy >= profile.energy_max}
+            disabled={adRewardMutation.isPending || profile.energy >= profile.energy_max || settings.refill_ad_enabled === false}
             className="flex flex-col items-center gap-1 rounded-2xl card-glass p-3 text-left transition active:scale-95 disabled:opacity-60"
           >
             <div className="flex items-center gap-1.5 text-xs font-semibold">
@@ -228,6 +229,7 @@ function Game() {
             <div className="text-[10px] text-muted-foreground">Optional — watch an ad for this bonus</div>
           </button>
         </div>
+        )}
       </main>
       <BottomNav />
     </>
