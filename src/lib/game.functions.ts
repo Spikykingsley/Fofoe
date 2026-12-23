@@ -166,7 +166,7 @@ export const claimAdReward = createServerFn({ method: "POST" })
     }
 
     // Each task card has its own 24-hour watch limit.
-    if (taskCard && taskCard.daily_limit > 0) {
+    if (taskCard && Number(taskCard.daily_limit ?? 10) > 0) {
       const since = new Date(Date.now() - 86400000).toISOString();
       const { count } = await supabaseAdmin
         .from("ad_views")
@@ -174,8 +174,9 @@ export const claimAdReward = createServerFn({ method: "POST" })
         .eq("profile_id", profile.id)
         .eq("ad_type", storedType)
         .gte("created_at", since);
-      if ((count ?? 0) >= taskCard.daily_limit)
-        throw new Error(`You've watched all ${taskCard.daily_limit} ${taskCard.name} ads for today.`);
+      const taskDailyLimit = Number(taskCard.daily_limit ?? 10);
+      if ((count ?? 0) >= taskDailyLimit)
+        throw new Error(`You've watched all ${taskDailyLimit} ${taskCard.name} ads for today.`);
     }
 
     // Daily ad cap
@@ -226,7 +227,7 @@ export const claimAdReward = createServerFn({ method: "POST" })
 
     if (data.ad_type === "coin_reward") {
       // Always the amount shown on the card, whichever network served the ad.
-      rewardCoins = taskCard ? Number(taskCard.reward_coins ?? 0) : Number(settings.ad_coin_reward);
+      rewardCoins = taskCard ? Number(taskCard.reward_coins ?? 500) : Number(settings.ad_coin_reward);
       update = {
         coins: profile.coins + rewardCoins,
         total_earned: profile.total_earned + rewardCoins,
