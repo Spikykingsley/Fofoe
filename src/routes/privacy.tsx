@@ -18,6 +18,7 @@ function PrivacyPage() {
 
       <h2 className="mt-6 mb-2 font-bold">1. What we collect</h2>
       <p>When you open TapStar inside Telegram, we receive the public Telegram profile fields the Telegram Mini App API passes to us: your Telegram user ID, first name, optional username, optional language code, and optional public photo URL. We never receive your phone number, email, contacts, or messages.</p>
+      <p>If you play in a normal web browser instead, you can log in with Telegram (we receive the same public profile fields from Telegram's official login) or create an email account. For an email account we store your email address, the name you choose and a securely hashed password (never the password itself).</p>
 
       <h2 className="mt-6 mb-2 font-bold">2. What we store</h2>
       <p>We store your Telegram user ID and the profile fields above so we can keep your coin balance, energy, level, streak, referrals, and task progress between sessions. Data is stored on our backend (Supabase / Lovable Cloud) and protected by row-level security rules.</p>

@@ -7,19 +7,63 @@ export type TelegramContext = {
   ready: boolean;
   user: TelegramWebApp["initDataUnsafe"]["user"] | null;
   startParam?: string;
+  /** Opened in a normal browser, not inside Telegram. */
+  isWeb?: boolean;
+  /** Browser player who still has to sign in. */
+  needsLogin?: boolean;
 };
 
-function devContext(): TelegramContext {
-  const devId =
-    Number(localStorage.getItem("dev_telegram_id")) ||
-    Math.floor(100000000 + Math.random() * 900000000);
-  localStorage.setItem("dev_telegram_id", String(devId));
-  return {
-    webApp: null,
-    initData: `dev:${devId}`,
-    ready: true,
-    user: { id: devId, first_name: "Guest", username: `guest_${devId}` },
-  };
+const WEB_SESSION_KEY = "tapstar_web_session_v1";
+
+/** Signed session for browser players (Log in with Telegram, or email). */
+export function readWebSession(): string {
+  try {
+    const t = localStorage.getItem(WEB_SESSION_KEY) ?? "";
+    return t.startsWith("web:") ? t : "";
+  } catch {
+    return "";
+  }
+}
+
+export function saveWebSession(token: string) {
+  try {
+    localStorage.setItem(WEB_SESSION_KEY, token);
+    localStorage.removeItem("tapstar_profile_v1");
+  } catch {
+    /* ignore */
+  }
+  window.location.reload();
+}
+
+export function signOutWeb() {
+  try {
+    localStorage.removeItem(WEB_SESSION_KEY);
+    localStorage.removeItem("tapstar_profile_v1");
+  } catch {
+    /* ignore */
+  }
+  window.location.href = "/";
+}
+
+/** Outside Telegram: use the browser session, or ask the player to sign in (initData stays empty). */
+function browserContext(): TelegramContext {
+  const session = readWebSession();
+  if (session) return { webApp: null, initData: session, ready: true, user: null, isWeb: true };
+  if (import.meta.env.DEV) {
+    // Local development only: a throwaway guest so the game can be previewed.
+    const devId =
+      Number(localStorage.getItem("dev_telegram_id")) ||
+      Math.floor(100000000 + Math.random() * 900000000);
+    localStorage.setItem("dev_telegram_id", String(devId));
+    return {
+      webApp: null,
+      initData: `dev:${devId}`,
+      ready: true,
+      user: { id: devId, first_name: "Guest", username: `guest_${devId}` },
+      isWeb: true,
+    };
+  }
+  return { webApp: null, initData: "", ready: true, user: null, isWeb: true, needsLogin: true };
 }
 
 function fromWebApp(tg: TelegramWebApp): TelegramContext {
@@ -32,10 +76,11 @@ function fromWebApp(tg: TelegramWebApp): TelegramContext {
   } catch (e) {
     console.warn("Telegram init failed", e);
   }
-  if (!tg.initData && !tg.initDataUnsafe?.user) return devContext();
+  // telegram-web-app.js also loads in a normal browser, but then has no initData.
+  if (!tg.initData) return browserContext();
   return {
     webApp: tg,
-    initData: tg.initData || `dev:${tg.initDataUnsafe?.user?.id ?? 111111}`,
+    initData: tg.initData,
     ready: true,
     user: tg.initDataUnsafe?.user ?? null,
     startParam: tg.initDataUnsafe?.start_param,
@@ -70,7 +115,7 @@ export function useTelegram(): TelegramContext {
         setCtx(fromWebApp(w));
       } else if (Date.now() - started > 1200) {
         clearInterval(iv);
-        setCtx(devContext());
+        setCtx(browserContext());
       }
     }, 25);
     return () => {

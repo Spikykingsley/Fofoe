@@ -187,7 +187,7 @@ function Game() {
         <div>
           <p className="text-sm text-destructive">{(authQuery.error as Error).message}</p>
           <p className="mt-2 text-xs text-muted-foreground">
-            Open this app inside Telegram to play.
+            {tg.isWeb ? "Please sign out and sign in again, or open the app in Telegram." : "Please close and reopen the app."}
           </p>
         </div>
       </div>

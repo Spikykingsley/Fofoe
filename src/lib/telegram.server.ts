@@ -1,6 +1,7 @@
 // Server-only Telegram initData verification.
 // See https://core.telegram.org/bots/webapps#validating-data-received-via-the-mini-app
 import { createHmac } from "crypto";
+import { WEB_PREFIX, verifyWebSession } from "./web-session.server";
 
 export type TelegramUser = {
   id: number;
@@ -25,6 +26,9 @@ export type VerifiedInitData = {
  * so preview works without a real bot.
  */
 export function verifyInitData(initData: string): VerifiedInitData {
+  // Browser players (Log in with Telegram, or email) send a signed TapStar session instead.
+  if (initData?.startsWith(WEB_PREFIX)) return verifyWebSession(initData);
+
   const botToken = process.env.TELEGRAM_BOT_TOKEN;
   const isProd = process.env.NODE_ENV === "production";
 

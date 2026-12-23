@@ -3,6 +3,7 @@ import {
   Outlet,
   createRootRouteWithContext,
   useRouter,
+  useRouterState,
   HeadContent,
   Scripts,
 } from "@tanstack/react-router";
@@ -13,6 +14,8 @@ import { reportLovableError } from "../lib/lovable-error-reporting";
 import { Toaster } from "sonner";
 import { AdConsentDialog } from "@/components/AdConsentDialog";
 import { useSettings } from "@/hooks/useProfile";
+import { useTelegram } from "@/hooks/useTelegram";
+import { WebLogin } from "@/components/WebLogin";
 
 function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
   const router = useRouter();
@@ -174,12 +177,21 @@ function AdScripts() {
   return null;
 }
 
+/** In a normal browser, players sign in first; inside Telegram nothing changes. Legal pages stay open. */
+function Gate() {
+  const tg = useTelegram();
+  const path = useRouterState({ select: (st) => st.location.pathname });
+  const open = ["/privacy", "/terms", "/about"].includes(path);
+  if (tg.ready && tg.needsLogin && !open) return <WebLogin />;
+  return <Outlet />;
+}
+
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   return (
     <QueryClientProvider client={queryClient}>
       <div className="mx-auto flex min-h-screen max-w-md flex-col">
-        <Outlet />
+        <Gate />
       </div>
       <AdScripts />
       <AdConsentDialog />
