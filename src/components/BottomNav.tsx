@@ -2,6 +2,7 @@ import { Link, useLocation } from "@tanstack/react-router";
 import { cn } from "@/lib/utils";
 import { Coins, Rocket, ListChecks, Gamepad2, Trophy, Wallet } from "lucide-react";
 import { haptic } from "@/hooks/useTelegram";
+import { useSettings } from "@/hooks/useProfile";
 
 const items = [
   { to: "/", label: "Tap", icon: Coins },
@@ -14,12 +15,14 @@ const items = [
 
 export function BottomNav() {
   const location = useLocation();
+  const settings = useSettings();
+  const visibleItems = settings.top_players_enabled === false ? items.filter((item) => item.to !== "/leaderboard") : items;
   return (
     <nav
       aria-label="Main"
       className="fixed inset-x-0 bottom-0 z-40 mx-auto max-w-md border-t border-white/10 bg-background/80 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl"
     >
-      <ul className="grid grid-cols-6">
+      <ul className={`grid ${visibleItems.length === 5 ? "grid-cols-5" : "grid-cols-6"}`}>
 
         {items.map(({ to, label, icon: Icon }) => {
           const active = location.pathname === to;
