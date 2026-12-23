@@ -70,6 +70,7 @@ function GamesPage() {
   const qc = useQueryClient();
   const [active, setActive] = useState<GameKey | null>(null);
   const [busy, setBusy] = useState(false);
+  const startingRef = useRef(false);
   const adsOnGames = settings.ads_enabled && settings.game_ads_enabled !== false;
   const firstNet = settings.ad_networks?.[settings.game_ad_primary_network ?? "adsgram"];
   const breakEvery = Number(firstNet?.interval_seconds ?? 0);
@@ -108,6 +109,8 @@ function GamesPage() {
   }
 
   async function startGame(game: GameKey) {
+    if (startingRef.current || busy) return;
+    startingRef.current = true;
     const rules = settings.game_ad_rules;
     if (
       adsOnGames &&
@@ -115,9 +118,10 @@ function GamesPage() {
       rules?.before_enabled &&
       frequencyDue(Number(rules.before_every_games ?? 1))
     ) {
-      await showGameAd(); // A failed advert never prevents the game from starting.
+      await showGameAd().catch(() => false); // A failed advert never prevents the game from starting.
     }
     setActive(game);
+    startingRef.current = false;
   }
 
   async function finish(game: GameKey, score: number) {
@@ -187,7 +191,7 @@ function GamesPage() {
           {GAMES.map((g) => (
             <button
               key={g.key}
-              onPointerDown={() => {
+              onClick={() => {
                 haptic("light");
                 void startGame(g.key);
               }}
