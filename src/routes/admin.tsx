@@ -678,6 +678,9 @@ function AdsPanel({
             name: `Ad ${i + 1}`,
             network: i < 2 ? ("adsgram" as const) : ("monetag" as const),
             block_id: "",
+            reward_coins: 500,
+            daily_limit: 10,
+            fallback_enabled: false,
           };
           const update = (patch: Partial<TaskAdCard>) =>
             setTaskAds((current) => {
@@ -690,6 +693,9 @@ function AdsPanel({
                     name: `Ad ${j + 1}`,
                     network: j < 2 ? ("adsgram" as const) : ("monetag" as const),
                     block_id: "",
+                    reward_coins: 500,
+                    daily_limit: 10,
+                    fallback_enabled: false,
                   },
               );
               next[i] = { ...next[i]!, ...patch, slot: i + 1 };
@@ -722,6 +728,24 @@ function AdsPanel({
                 value={card.block_id}
                 onChange={(e) => update({ block_id: e.target.value })}
               />
+              <NumberField
+                label="Coins earned per successful ad"
+                value={card.reward_coins ?? 500}
+                set={(v) => update({ reward_coins: Math.max(0, v) })}
+              />
+              <NumberField
+                label="Daily watches per player (0 = unlimited)"
+                value={card.daily_limit ?? 10}
+                set={(v) => update({ daily_limit: Math.max(0, v) })}
+              />
+              <Toggle
+                label="Allow backup network for this card"
+                checked={card.fallback_enabled === true}
+                onChange={(v) => update({ fallback_enabled: v })}
+              />
+              <p className="text-[10px] text-muted-foreground">
+                OFF = use only this card's selected network and placement. If no ad is available, show no ad. ON = try another enabled network.
+              </p>
             </div>
           );
         })}
