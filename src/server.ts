@@ -2,6 +2,7 @@ import "./lib/error-capture";
 
 import { consumeLastCapturedError } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";
+import { env as cloudflareEnv } from "cloudflare:workers";
 
 type ServerEntry = {
   fetch: (request: Request) => Promise<Response> | Response;
@@ -71,6 +72,24 @@ export default {
   async fetch(request: Request) {
     try {
       syncCloudflareBindingsToProcessEnv(request);
+      if (new URL(request.url).pathname === "/__tapstar_env_check") {
+        const runtimeRequest = request as Request & {
+          runtime?: { cloudflare?: { env?: Record<string, unknown> } };
+        };
+        const requestEnv = runtimeRequest.runtime?.cloudflare?.env;
+        const importedEnv = cloudflareEnv as unknown as Record<string, unknown>;
+        return Response.json({
+          requestRuntimeAvailable: Boolean(runtimeRequest.runtime),
+          cloudflareRuntimeAvailable: Boolean(runtimeRequest.runtime?.cloudflare),
+          requestEnvAvailable: Boolean(requestEnv),
+          requestSupabaseUrlPresent: typeof requestEnv?.SUPABASE_URL === "string" && requestEnv.SUPABASE_URL.length > 0,
+          requestServiceKeyPresent: typeof requestEnv?.SUPABASE_SERVICE_ROLE_KEY === "string" && requestEnv.SUPABASE_SERVICE_ROLE_KEY.length > 0,
+          importedSupabaseUrlPresent: typeof importedEnv.SUPABASE_URL === "string" && (importedEnv.SUPABASE_URL as string).length > 0,
+          importedServiceKeyPresent: typeof importedEnv.SUPABASE_SERVICE_ROLE_KEY === "string" && (importedEnv.SUPABASE_SERVICE_ROLE_KEY as string).length > 0,
+          processSupabaseUrlPresent: Boolean(process.env.SUPABASE_URL),
+          processServiceKeyPresent: Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY),
+        });
+      }
       const handler = await getServerEntry();
       const response = await handler.fetch(request);
       return await normalizeCatastrophicSsrResponse(response);
