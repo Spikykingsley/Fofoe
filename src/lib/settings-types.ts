@@ -67,6 +67,7 @@ export type AppSettings = {
   ad_networks: Record<AdNetworkKey, AdNetworkConfig>;
   custom_payout_proofs: PayoutProof[];
   task_ad_cards: TaskAdCard[];
+  home_ad_cards: HomeAdCards;
   top_players_enabled: boolean;
 };
 
@@ -90,6 +91,46 @@ export type AdNetworkConfig = {
 
 /** One payout proof row. p=id, d=date, r=recipient, t=TON amount, m=coins, x=tx hash or link. */
 export type PayoutProof = { p: number; d: string; r: string; t: number; m?: number; x: string };
+
+/** Home page "Bonus coins" and "Full energy" ad cards. */
+export type HomeAdCard = {
+  enabled: boolean;
+  title: string;
+  /** Network tried first. If it has no ad, any other enabled network is tried. */
+  network: AdNetworkKey;
+  /** Optional AdsGram block / Monetag zone just for this card. Blank = the network's main ID. */
+  block_id: string;
+  /** Ads each player can watch on this card per 24 hours. 0 = unlimited. */
+  daily_limit: number;
+};
+export type HomeAdCards = { bonus: HomeAdCard; refill: HomeAdCard };
+
+export const DEFAULT_HOME_AD_CARDS: HomeAdCards = {
+  bonus: { enabled: true, title: "Bonus coins", network: "adsgram", block_id: "", daily_limit: 10 },
+  refill: { enabled: true, title: "Full energy", network: "adsgram", block_id: "", daily_limit: 5 },
+};
+
+export function normalizeHomeAdCards(value: unknown): HomeAdCards {
+  const v = (value && typeof value === "object" ? value : {}) as Partial<
+    Record<keyof HomeAdCards, Partial<HomeAdCard>>
+  >;
+  const one = (k: keyof HomeAdCards): HomeAdCard => {
+    const d = DEFAULT_HOME_AD_CARDS[k];
+    const c = v[k] ?? {};
+    return {
+      enabled: typeof c.enabled === "boolean" ? c.enabled : d.enabled,
+      title: typeof c.title === "string" && c.title.trim() ? c.title : d.title,
+      network: (AD_NETWORK_KEYS as readonly string[]).includes(c.network as string)
+        ? (c.network as AdNetworkKey)
+        : d.network,
+      block_id: typeof c.block_id === "string" ? c.block_id : "",
+      daily_limit: Number.isFinite(Number(c.daily_limit))
+        ? Math.max(0, Math.floor(Number(c.daily_limit)))
+        : d.daily_limit,
+    };
+  };
+  return { bonus: one("bonus"), refill: one("refill") };
+}
 
 export type TaskAdCard = {
   slot: number;
@@ -230,6 +271,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
     { slot: 4, enabled: false, name: "Monetag 2", network: "monetag", block_id: "" },
   ],
   top_players_enabled: true,
+  home_ad_cards: DEFAULT_HOME_AD_CARDS,
 };
 
 /** Merge stored per-network settings over defaults so missing keys never break the UI. */

@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Zap, Play } from "lucide-react";
+import { Zap, Play, Clock, Loader2, Coins } from "lucide-react";
 import { useTelegram, haptic } from "@/hooks/useTelegram";
 import { useAdsgram } from "@/hooks/useAdsgram";
 import {
@@ -15,7 +15,8 @@ import {
   optimisticTap,
   regenTick,
 } from "@/hooks/useProfile";
-import { bootstrap, tap, claimAdReward } from "@/lib/game.functions";
+import { bootstrap, tap, claimAdReward, getHomeAdStatus } from "@/lib/game.functions";
+import { AD_NETWORK_NAMES } from "@/lib/settings-types";
 import { Link } from "@tanstack/react-router";
 import { Shield } from "lucide-react";
 import { Header } from "@/components/Header";
@@ -46,7 +47,9 @@ function Game() {
   const [hydrated, setHydrated] = useState(false);
   const tg = useTelegram();
   const profile = useProfile();
-  const { showAdDetailed } = useAdsgram();
+  const { showPlacementAd } = useAdsgram();
+  const [watching, setWatching] = useState<"bonus" | "refill" | null>(null);
+  const [now, setNow] = useState(() => Date.now());
   const isAdmin = useIsAdmin();
   const settings = useSettings();
   const [pops, setPops] = useState<{ id: number; x: number; y: number; v: number }[]>([]);
@@ -69,6 +72,21 @@ function Game() {
     staleTime: Infinity,
     retry: 1,
   });
+
+  // Ads left today on the Bonus and Refill cards
+  const adStatus = useQuery({
+    queryKey: ["home-ad-status", tg.initData],
+    queryFn: async () => ({
+      ...(await getHomeAdStatus({ data: { initData: tg.initData } })),
+      at: Date.now(),
+    }),
+    enabled: !!profile && !!tg.initData,
+    refetchInterval: 60_000,
+  });
+  useEffect(() => {
+    const iv = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(iv);
+  }, []);
 
   // Local energy regen tick
   useEffect(() => {
@@ -94,8 +112,12 @@ function Game() {
       setProfile(res.profile);
       if (adType === "coin_reward") toast.success(`+${formatNumber(res.reward)} coins!`);
       else toast.success("Energy refilled!");
+      void adStatus.refetch();
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => {
+      toast.error(e.message);
+      void adStatus.refetch();
+    },
   });
 
   function scheduleFlush() {
@@ -128,17 +150,27 @@ function Game() {
     scheduleFlush();
   }
 
-  async function watchAdForCoins() {
+  async function watchCardAd(kind: "bonus" | "refill") {
+    if (watching) return;
+    const card = settings.home_ad_cards?.[kind];
+    if (!card) return;
     haptic("light");
-    const shown = await showAdDetailed();
-    if (shown) adRewardMutation.mutate({ adType: "coin_reward", network: shown.network });
-    else toast.info("No problem — you can keep playing without ads.");
-  }
-  async function watchAdForEnergy() {
-    haptic("light");
-    const shown = await showAdDetailed();
-    if (shown) adRewardMutation.mutate({ adType: "energy_refill", network: shown.network });
-    else toast.info("No problem — energy also refills on its own over time.");
+    setWatching(kind);
+    try {
+      const shown = await showPlacementAd(card.network, card.block_id);
+      if (!shown) {
+        toast.info("No ad is available right now from any network. Please try again later.");
+        return;
+      }
+      await adRewardMutation.mutateAsync({
+        adType: kind === "bonus" ? "coin_reward" : "energy_refill",
+        network: shown.network,
+      });
+    } catch {
+      /* error toast is shown by the mutation */
+    } finally {
+      setWatching(null);
+    }
   }
 
   if (!hydrated || (!profile && !authQuery.isError)) {
@@ -237,45 +269,170 @@ function Game() {
           </div>
         </div>
 
-        {/* Ad buttons */}
-        {settings.ad_placements?.home !== false && settings.ad_placements?.watch_earn !== false && (
-          <div className="grid grid-cols-2 gap-3">
-            <button
-              onClick={watchAdForCoins}
-              disabled={adRewardMutation.isPending}
-              className="flex flex-col items-center gap-1 rounded-2xl card-glass p-3 text-left transition active:scale-95 disabled:opacity-60"
-            >
-              <div className="flex items-center gap-1.5 text-xs font-semibold">
-                <Play className="h-3.5 w-3.5 text-primary fill-primary" /> Bonus coins
-              </div>
-              <div className="text-lg font-bold text-gradient-gold">
-                +{formatNumber(settings.ad_coin_reward)}
-              </div>
-              <div className="text-[10px] text-muted-foreground">
-                Optional — watch an ad for this bonus
-              </div>
-            </button>
-            <button
-              onClick={watchAdForEnergy}
-              disabled={
-                adRewardMutation.isPending ||
-                profile.energy >= profile.energy_max ||
-                settings.refill_ad_enabled === false
-              }
-              className="flex flex-col items-center gap-1 rounded-2xl card-glass p-3 text-left transition active:scale-95 disabled:opacity-60"
-            >
-              <div className="flex items-center gap-1.5 text-xs font-semibold">
-                <Zap className="h-3.5 w-3.5 text-energy" /> Full energy
-              </div>
-              <div className="text-lg font-bold text-energy">Refill</div>
-              <div className="text-[10px] text-muted-foreground">
-                Optional — watch an ad for this bonus
-              </div>
-            </button>
-          </div>
-        )}
+        {/* Ad cards */}
+        {settings.ads_enabled &&
+          settings.ad_placements?.home !== false &&
+          settings.ad_placements?.watch_earn !== false &&
+          (settings.home_ad_cards?.bonus?.enabled || settings.home_ad_cards?.refill?.enabled) && (
+            <div className="grid grid-cols-2 gap-3">
+              {settings.home_ad_cards?.bonus?.enabled && (
+                <HomeAdCardButton
+                  kind="bonus"
+                  title={settings.home_ad_cards.bonus.title}
+                  value={`+${formatNumber(settings.ad_coin_reward)}`}
+                  network={AD_NETWORK_NAMES[settings.home_ad_cards.bonus.network]}
+                  status={adStatus.data?.bonus}
+                  statusAt={adStatus.data?.at}
+                  now={now}
+                  watching={watching === "bonus"}
+                  busy={watching !== null || adRewardMutation.isPending}
+                  onWatch={() => void watchCardAd("bonus")}
+                />
+              )}
+              {settings.home_ad_cards?.refill?.enabled && settings.refill_ad_enabled !== false && (
+                <HomeAdCardButton
+                  kind="refill"
+                  title={settings.home_ad_cards.refill.title}
+                  value="Refill"
+                  network={AD_NETWORK_NAMES[settings.home_ad_cards.refill.network]}
+                  status={adStatus.data?.refill}
+                  statusAt={adStatus.data?.at}
+                  now={now}
+                  watching={watching === "refill"}
+                  busy={watching !== null || adRewardMutation.isPending}
+                  full={profile.energy >= profile.energy_max}
+                  onWatch={() => void watchCardAd("refill")}
+                />
+              )}
+            </div>
+          )}
       </main>
       <BottomNav />
     </>
+  );
+}
+
+type CardStatus = {
+  used: number;
+  limit: number;
+  remaining: number | null;
+  cooldown_seconds: number;
+  resets_in_seconds: number;
+};
+
+function formatWait(sec: number) {
+  if (sec >= 3600) return `${Math.floor(sec / 3600)}h ${Math.ceil((sec % 3600) / 60)}m`;
+  if (sec >= 60) return `${Math.floor(sec / 60)}m ${sec % 60}s`;
+  return `${sec}s`;
+}
+
+function HomeAdCardButton({
+  kind,
+  title,
+  value,
+  network,
+  status,
+  statusAt,
+  now,
+  watching,
+  busy,
+  full,
+  onWatch,
+}: {
+  kind: "bonus" | "refill";
+  title: string;
+  value: string;
+  network: string;
+  status?: CardStatus;
+  statusAt?: number;
+  now: number;
+  watching: boolean;
+  busy: boolean;
+  full?: boolean;
+  onWatch: () => void;
+}) {
+  const elapsed = statusAt ? Math.floor((now - statusAt) / 1000) : 0;
+  const cooldown = status ? Math.max(0, status.cooldown_seconds - elapsed) : 0;
+  const reset = status ? Math.max(0, status.resets_in_seconds - elapsed) : 0;
+  const limited = !!status && status.remaining === 0 && reset > 0;
+  const disabled = busy || limited || cooldown > 0 || !!full;
+  const pct = status && status.limit > 0 ? Math.min(100, (status.used / status.limit) * 100) : 0;
+  const isBonus = kind === "bonus";
+  const Icon = isBonus ? Coins : Zap;
+
+  let footer = "Tap to watch";
+  if (watching) footer = "Opening ad…";
+  else if (full) footer = "Energy is already full";
+  else if (limited) footer = `All used · back in ${formatWait(reset)}`;
+  else if (cooldown > 0) footer = `Next ad in ${formatWait(cooldown)}`;
+
+  return (
+    <button
+      type="button"
+      onClick={onWatch}
+      disabled={disabled}
+      className={`relative flex flex-col gap-2 overflow-hidden rounded-2xl card-glass p-3 text-left transition active:scale-[0.97] disabled:opacity-60 ${
+        isBonus
+          ? "shadow-[inset_0_1px_0_oklch(0.9_0.15_90/0.15)]"
+          : "shadow-[inset_0_1px_0_oklch(0.8_0.15_200/0.15)]"
+      }`}
+    >
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-1.5 text-xs font-semibold">
+          <span
+            className={`grid h-6 w-6 place-items-center rounded-full ${isBonus ? "bg-primary/15" : "bg-energy/15"}`}
+          >
+            <Icon className={`h-3.5 w-3.5 ${isBonus ? "text-primary" : "text-energy"}`} />
+          </span>
+          <span className="truncate">{title}</span>
+        </div>
+        <span className="rounded-full bg-background/50 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-muted-foreground">
+          {network}
+        </span>
+      </div>
+
+      <div
+        className={`text-xl font-black leading-none ${isBonus ? "text-gradient-gold" : "text-energy"}`}
+      >
+        {value}
+      </div>
+
+      <div className="space-y-1">
+        <div className="flex items-center justify-between text-[10px] font-semibold">
+          <span className="text-muted-foreground">Ads today</span>
+          <span className="tabular-nums">
+            {status
+              ? status.limit > 0
+                ? `${status.used} / ${status.limit}`
+                : `${status.used} · no limit`
+              : "—"}
+          </span>
+        </div>
+        {status && status.limit > 0 && (
+          <div className="h-1.5 overflow-hidden rounded-full bg-background/60">
+            <div
+              className={`h-full rounded-full transition-[width] duration-500 ${isBonus ? "bg-primary" : "bg-energy"}`}
+              style={{ width: `${pct}%` }}
+            />
+          </div>
+        )}
+      </div>
+
+      <div className="flex items-center gap-1 text-[10px] text-muted-foreground">
+        {watching ? (
+          <Loader2 className="h-3 w-3 animate-spin" />
+        ) : cooldown > 0 || limited ? (
+          <Clock className="h-3 w-3" />
+        ) : (
+          <Play className="h-3 w-3 fill-current" />
+        )}
+        <span className="truncate">{footer}</span>
+        {status?.remaining != null && !limited && !watching && !full && cooldown === 0 && (
+          <span className="ml-auto shrink-0 font-semibold text-foreground">
+            {status.remaining} left
+          </span>
+        )}
+      </div>
+    </button>
   );
 }

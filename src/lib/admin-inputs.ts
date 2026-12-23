@@ -20,6 +20,14 @@ export const payoutProof = z.object({
   x: z.string().max(300),
 });
 
+const homeAdCard = z.object({
+  enabled: z.boolean(),
+  title: z.string().trim().min(1).max(40),
+  network: z.enum(["adsgram", "monetag", "adsgalaxy"]),
+  block_id: z.string().trim().max(120),
+  daily_limit: z.number().int().min(0).max(1000),
+});
+
 export const settingsPatch = z
   .object({
     ad_network_primary: z.enum(["adsgram", "monetag"]),
@@ -87,14 +95,22 @@ export const settingsPatch = z
     game_ad_backup_network: adNetworkKey,
     ad_networks: z.record(adNetworkKey, adNetworkConfig),
     custom_payout_proofs: z.array(payoutProof).max(500),
-    task_ad_cards: z.array(z.object({
-      slot: z.number().int().min(1).max(4),
-      enabled: z.boolean(),
-      name: z.string().min(1).max(60),
-      network: z.enum(["adsgram", "monetag"]),
-      block_id: z.string().max(120),
-    })).length(4),
+    task_ad_cards: z
+      .array(
+        z.object({
+          slot: z.number().int().min(1).max(4),
+          enabled: z.boolean(),
+          name: z.string().min(1).max(60),
+          network: z.enum(["adsgram", "monetag"]),
+          block_id: z.string().max(120),
+        }),
+      )
+      .length(4),
     top_players_enabled: z.boolean(),
+    home_ad_cards: z.object({
+      bonus: homeAdCard,
+      refill: homeAdCard,
+    }),
   })
   .partial();
 

@@ -1,6 +1,11 @@
 // Server-only settings + admin helpers.
 import { supabaseAdmin as _admin } from "@/integrations/supabase/client.server";
-import { DEFAULT_SETTINGS, normalizeAdNetworks, type AppSettings } from "./settings-types";
+import {
+  DEFAULT_SETTINGS,
+  normalizeAdNetworks,
+  normalizeHomeAdCards,
+  type AppSettings,
+} from "./settings-types";
 
 const supabaseAdmin = _admin as any;
 
@@ -22,6 +27,7 @@ export async function getSettings(force = false): Promise<AppSettings> {
   const value: AppSettings = {
     ...merged,
     ad_networks: normalizeAdNetworks(merged.ad_networks),
+    home_ad_cards: normalizeHomeAdCards(merged.home_ad_cards),
     custom_payout_proofs: Array.isArray(merged.custom_payout_proofs)
       ? merged.custom_payout_proofs
       : [],

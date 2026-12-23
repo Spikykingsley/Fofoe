@@ -27,6 +27,8 @@ import {
   type AppSettings,
   type PayoutProof,
   type TaskAdCard,
+  type HomeAdCard,
+  DEFAULT_HOME_AD_CARDS,
   type TaskRow,
 } from "@/lib/settings-types";
 import {
@@ -554,12 +556,6 @@ function AdsPanel({
   const [placements, setPlacements] = useState(value.ad_placements ?? {});
   const [taskAds, setTaskAds] = useState<TaskAdCard[]>(value.task_ad_cards ?? []);
   const [rules, setRules] = useState(value.game_ad_rules);
-  const [refill, setRefill] = useState({
-    refill_ad_enabled: value.refill_ad_enabled,
-    refill_daily_uses: value.refill_daily_uses,
-    refill_amount: value.refill_amount,
-    refill_daily_max: value.refill_daily_max,
-  });
   const [limits, setLimits] = useState({
     ad_cooldown_seconds: value.ad_cooldown_seconds,
     tap_ad_cooldown_seconds: value.tap_ad_cooldown_seconds,
@@ -603,6 +599,7 @@ function AdsPanel({
                 );
               }}
             >
+              <HomeAdCardsAdmin value={value} initData={initData} onSaved={onSaved} />
               {AD_NETWORK_KEYS.map((k) => (
                 <option key={k} value={k}>
                   {AD_NETWORK_NAMES[k]}
@@ -670,32 +667,70 @@ function AdsPanel({
       </Card>
       <Card className="space-y-3">
         <h2 className="font-bold">Task page — four Watch Ad cards</h2>
-        <p className="text-[11px] text-muted-foreground">Enable any card to show its name and Watch button on the Tasks page. Add the exact AdsGram block ID or Monetag zone ID for that card. Each card can use its own placement.</p>
+        <p className="text-[11px] text-muted-foreground">
+          Enable any card to show its name and Watch button on the Tasks page. Add the exact AdsGram
+          block ID or Monetag zone ID for that card. Each card can use its own placement.
+        </p>
         {Array.from({ length: 4 }, (_, i) => {
-          const card = taskAds[i] ?? { slot: i + 1, enabled: false, name: `Ad ${i + 1}`, network: i < 2 ? "adsgram" as const : "monetag" as const, block_id: "" };
-          const update = (patch: Partial<TaskAdCard>) => setTaskAds((current) => {
-            const next = Array.from({ length: 4 }, (_, j) => current[j] ?? ({ slot: j + 1, enabled: false, name: `Ad ${j + 1}`, network: j < 2 ? "adsgram" as const : "monetag" as const, block_id: "" }));
-            next[i] = { ...next[i]!, ...patch, slot: i + 1 };
-            return next;
-          });
+          const card = taskAds[i] ?? {
+            slot: i + 1,
+            enabled: false,
+            name: `Ad ${i + 1}`,
+            network: i < 2 ? ("adsgram" as const) : ("monetag" as const),
+            block_id: "",
+          };
+          const update = (patch: Partial<TaskAdCard>) =>
+            setTaskAds((current) => {
+              const next = Array.from(
+                { length: 4 },
+                (_, j) =>
+                  current[j] ?? {
+                    slot: j + 1,
+                    enabled: false,
+                    name: `Ad ${j + 1}`,
+                    network: j < 2 ? ("adsgram" as const) : ("monetag" as const),
+                    block_id: "",
+                  },
+              );
+              next[i] = { ...next[i]!, ...patch, slot: i + 1 };
+              return next;
+            });
           return (
             <div key={i} className="rounded-xl border border-border p-3 space-y-2">
               <div className="flex items-center justify-between">
                 <div className="text-sm font-semibold">Watch Ad Card {i + 1}</div>
                 <Switch checked={card.enabled} onCheckedChange={(v) => update({ enabled: v })} />
               </div>
-              <Field label="Card name shown to players" value={card.name} onChange={(e) => update({ name: e.target.value })} />
-              <label className="block text-[10px] font-semibold text-muted-foreground">Ad network
-                <select className={select} value={card.network} onChange={(e) => update({ network: e.target.value as TaskAdCard["network"] })}>
+              <Field
+                label="Card name shown to players"
+                value={card.name}
+                onChange={(e) => update({ name: e.target.value })}
+              />
+              <label className="block text-[10px] font-semibold text-muted-foreground">
+                Ad network
+                <select
+                  className={select}
+                  value={card.network}
+                  onChange={(e) => update({ network: e.target.value as TaskAdCard["network"] })}
+                >
                   <option value="adsgram">AdsGram</option>
                   <option value="monetag">Monetag</option>
                 </select>
               </label>
-              <Field label={card.network === "adsgram" ? "AdsGram Block ID" : "Monetag Zone ID"} value={card.block_id} onChange={(e) => update({ block_id: e.target.value })} />
+              <Field
+                label={card.network === "adsgram" ? "AdsGram Block ID" : "Monetag Zone ID"}
+                value={card.block_id}
+                onChange={(e) => update({ block_id: e.target.value })}
+              />
             </div>
           );
         })}
-        <SaveButton busy={save.isPending} onClick={() => save.mutate({ patch: { task_ad_cards: taskAds }, label: "Task ad cards saved" })} />
+        <SaveButton
+          busy={save.isPending}
+          onClick={() =>
+            save.mutate({ patch: { task_ad_cards: taskAds }, label: "Task ad cards saved" })
+          }
+        />
       </Card>
       <Card>
         <h2 className="font-bold">Game advertising rules</h2>
@@ -727,72 +762,221 @@ function AdsPanel({
         />
       </Card>
       <Card>
-        <h2 className="font-bold">Watch Ads to Refill</h2>
-        <Toggle
-          label="Enable refill card"
-          checked={refill.refill_ad_enabled}
-          onChange={(v) => setRefill({ ...refill, refill_ad_enabled: v })}
-        />
-        <div className="mt-3 grid grid-cols-2 gap-3">
-          <NumberField
-            label="Daily uses (0 = unlimited)"
-            value={refill.refill_daily_uses}
-            set={(v) => setRefill({ ...refill, refill_daily_uses: v })}
-          />
-          <NumberField
-            label="Refill amount"
-            value={refill.refill_amount}
-            set={(v) => setRefill({ ...refill, refill_amount: v })}
-          />
-          <NumberField
-            label="Daily refill maximum (0 = unlimited)"
-            value={refill.refill_daily_max}
-            set={(v) => setRefill({ ...refill, refill_daily_max: v })}
-          />
-        </div>
-        <SaveButton
-          busy={save.isPending}
-          onClick={() => save.mutate({ patch: refill, label: "Refill settings saved" })}
-        />
-      </Card>
-      <Card>
-        <h2 className="font-bold">Watch &amp; Earn limits</h2>
+        <h2 className="font-bold">Overall ad limits</h2>
         <p className="mt-1 text-[11px] text-muted-foreground">
-          Ads are opt-in and only play from clearly labelled bonus buttons or game ad breaks.
+          Applies on top of each card&apos;s own limit. Ads only play when a player taps a clearly
+          labelled button or during a game ad break.
         </p>
         <div className="mt-3 grid grid-cols-2 gap-3">
           <NumberField
-            label="Reward cooldown (sec)"
-            value={limits.ad_cooldown_seconds}
-            set={(v) => setLimits({ ...limits, ad_cooldown_seconds: v })}
-          />
-          <NumberField
-            label="Refill cooldown (sec)"
-            value={limits.tap_ad_cooldown_seconds}
-            set={(v) => setLimits({ ...limits, tap_ad_cooldown_seconds: v })}
-          />
-          <NumberField
-            label="Task cooldown (sec)"
-            value={limits.task_ad_cooldown_seconds}
-            set={(v) => setLimits({ ...limits, task_ad_cooldown_seconds: v })}
-          />
-          <NumberField
-            label="Daily ad limit"
+            label="All ads per player per day (0 = ∞)"
             value={limits.daily_ad_limit}
             set={(v) => setLimits({ ...limits, daily_ad_limit: v })}
           />
           <NumberField
-            label="Default coin reward"
-            value={limits.ad_coin_reward}
-            set={(v) => setLimits({ ...limits, ad_coin_reward: v })}
+            label="Task ad cooldown (sec)"
+            value={limits.task_ad_cooldown_seconds}
+            set={(v) => setLimits({ ...limits, task_ad_cooldown_seconds: v })}
           />
         </div>
         <SaveButton
           busy={save.isPending}
-          onClick={() => save.mutate({ patch: limits, label: "Ad limits saved" })}
+          onClick={() =>
+            save.mutate({
+              patch: {
+                daily_ad_limit: limits.daily_ad_limit,
+                task_ad_cooldown_seconds: limits.task_ad_cooldown_seconds,
+              },
+              label: "Ad limits saved",
+            })
+          }
         />
       </Card>
     </>
+  );
+}
+
+// ---------- Home page Bonus / Refill ad cards ----------
+const HOME_CARD_INFO = {
+  bonus: { heading: "Bonus coins card", hint: "Players watch an ad and get coins." },
+  refill: {
+    heading: "Full energy (Refill) card",
+    hint: "Players watch an ad to refill their energy.",
+  },
+} as const;
+
+function HomeAdCardsAdmin({
+  value,
+  initData,
+  onSaved,
+}: {
+  value: AppSettings;
+  initData: string;
+  onSaved: (v: AppSettings) => void;
+}) {
+  return (
+    <Card className="space-y-3">
+      <div>
+        <h2 className="font-bold">Home page ad cards</h2>
+        <p className="mt-1 text-[11px] text-muted-foreground">
+          Choose which network each card uses and how many ads a player can watch on it per day. If
+          the chosen network has no ad, any other active network is used. If no network has an ad,
+          the player is told none is available.
+        </p>
+      </div>
+      {(["bonus", "refill"] as const).map((k) => (
+        <HomeAdCardEditor key={k} kind={k} value={value} initData={initData} onSaved={onSaved} />
+      ))}
+    </Card>
+  );
+}
+
+function HomeAdCardEditor({
+  kind,
+  value,
+  initData,
+  onSaved,
+}: {
+  kind: "bonus" | "refill";
+  value: AppSettings;
+  initData: string;
+  onSaved: (v: AppSettings) => void;
+}) {
+  const save = useSettingsSave(initData, onSaved);
+  const cards = value.home_ad_cards ?? DEFAULT_HOME_AD_CARDS;
+  const [card, setCard] = useState<HomeAdCard>(cards[kind] ?? DEFAULT_HOME_AD_CARDS[kind]);
+  const isBonus = kind === "bonus";
+  const [reward, setReward] = useState(isBonus ? value.ad_coin_reward : value.refill_amount);
+  const [cooldown, setCooldown] = useState(
+    isBonus ? value.ad_cooldown_seconds : value.tap_ad_cooldown_seconds,
+  );
+  const [dailyMax, setDailyMax] = useState(value.refill_daily_max);
+  const select = "h-10 w-full rounded-md border border-input bg-background px-2 text-sm";
+  const networkOn = (k: AdNetworkKey) =>
+    k === "adsgalaxy" ? !!value.ad_providers?.adsgalaxy : value.ad_providers?.[k] !== false;
+  const idLabel =
+    card.network === "adsgram"
+      ? "AdsGram Block ID for this card"
+      : card.network === "monetag"
+        ? "Monetag Zone ID for this card"
+        : "AdsGalaxy uses its main app ID";
+  const mainId =
+    card.network === "adsgram"
+      ? value.adsgram_block_id
+      : card.network === "monetag"
+        ? value.monetag_zone_id
+        : value.adsgalaxy_placement_id;
+
+  const submit = (next: HomeAdCard = card) => {
+    if (!next.title.trim()) {
+      toast.error("Give the card a name");
+      return;
+    }
+    if (next.network === "monetag" && next.block_id.trim() && !/^\d+$/.test(next.block_id.trim())) {
+      toast.error("Monetag zone ID must be numbers only");
+      return;
+    }
+    const patch: Partial<AppSettings> = {
+      home_ad_cards: {
+        ...cards,
+        [kind]: { ...next, title: next.title.trim(), block_id: next.block_id.trim() },
+      },
+      ...(isBonus
+        ? { ad_coin_reward: reward, ad_cooldown_seconds: cooldown }
+        : {
+            refill_amount: reward,
+            tap_ad_cooldown_seconds: cooldown,
+            refill_daily_max: dailyMax,
+            refill_daily_uses: next.daily_limit,
+            refill_ad_enabled: next.enabled,
+          }),
+    };
+    save.mutate({ patch, label: `${HOME_CARD_INFO[kind].heading} saved` });
+  };
+
+  return (
+    <div className="space-y-2 rounded-xl border border-border p-3">
+      <div className="flex items-center justify-between gap-2">
+        <div>
+          <div className="text-sm font-semibold">{HOME_CARD_INFO[kind].heading}</div>
+          <div className="text-[11px] text-muted-foreground">{HOME_CARD_INFO[kind].hint}</div>
+        </div>
+        <div className="flex items-center gap-2 text-xs">
+          Show
+          <Switch
+            checked={card.enabled}
+            disabled={save.isPending}
+            onCheckedChange={(v) => {
+              const next = { ...card, enabled: v };
+              setCard(next);
+              submit(next);
+            }}
+          />
+        </div>
+      </div>
+      <div className="grid grid-cols-2 gap-2">
+        <Field
+          label="Card name"
+          value={card.title}
+          maxLength={40}
+          onChange={(e) => setCard({ ...card, title: e.target.value })}
+        />
+        <label className="block text-[10px] font-semibold text-muted-foreground">
+          Ad network (tried first)
+          <select
+            className={select}
+            value={card.network}
+            onChange={(e) => setCard({ ...card, network: e.target.value as AdNetworkKey })}
+          >
+            {AD_NETWORK_KEYS.map((k) => (
+              <option key={k} value={k}>
+                {AD_NETWORK_NAMES[k]}
+                {networkOn(k) ? "" : " (off)"}
+              </option>
+            ))}
+          </select>
+        </label>
+        {card.network !== "adsgalaxy" ? (
+          <Field
+            label={idLabel}
+            value={card.block_id}
+            placeholder={mainId ? `Blank = main ID ${mainId}` : "Blank = main ID"}
+            onChange={(e) => setCard({ ...card, block_id: e.target.value })}
+          />
+        ) : (
+          <div className="self-end pb-2 text-[11px] text-muted-foreground">{idLabel}</div>
+        )}
+        <NumberField
+          label="Ads per player per day (0 = ∞)"
+          value={card.daily_limit}
+          set={(v) => setCard({ ...card, daily_limit: Math.max(0, v) })}
+        />
+        <NumberField
+          label={isBonus ? "Coins per ad" : "Energy per refill (0 = full)"}
+          value={reward}
+          set={(v) => setReward(Math.max(0, v))}
+        />
+        <NumberField
+          label="Wait between ads (sec)"
+          value={cooldown}
+          set={(v) => setCooldown(Math.max(0, v))}
+        />
+        {!isBonus && (
+          <NumberField
+            label="Max energy from ads per day (0 = ∞)"
+            value={dailyMax}
+            set={(v) => setDailyMax(Math.max(0, v))}
+          />
+        )}
+      </div>
+      {!networkOn(card.network) && (
+        <p className="text-[11px] text-amber-400">
+          {AD_NETWORK_NAMES[card.network]} is switched off, so this card will use another active
+          network.
+        </p>
+      )}
+      <SaveButton busy={save.isPending} onClick={() => submit()} />
+    </div>
   );
 }
 
@@ -862,7 +1046,6 @@ function AdCard({
         />
         {n("daily_limit", "Daily Limit (in-game, 0 = ∞)")}
         {n("cooldown_seconds", "Cooldown (sec)")}
-        {n("reward_coins", "Reward Coins (0 = default)")}
         {n("interval_seconds", "In-game Popup Every (sec)")}
         {n("game_reward_coins", "Coins per in-game Ad")}
         {n("min_watch_seconds", "Min Watch (sec)")}

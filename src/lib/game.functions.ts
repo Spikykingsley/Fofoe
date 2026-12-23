@@ -113,14 +113,31 @@ export const claimAdReward = createServerFn({ method: "POST" })
     const [{ profile }, settings] = await Promise.all([loadProfile(data.initData), getSettings()]);
     if (!settings.ads_enabled) throw new Error("Ads are currently disabled.");
     if (settings.ad_placements?.[data.placement] === false)
-      throw new Error(data.placement === "tasks" ? "Task adverts are currently disabled." : "Watch & Earn adverts are currently disabled.");
+      throw new Error(
+        data.placement === "tasks"
+          ? "Task adverts are currently disabled."
+          : "Watch & Earn adverts are currently disabled.",
+      );
     if (data.network && settings.ad_providers?.[data.network] === false)
       throw new Error("This ad provider is currently disabled.");
     if (data.placement === "tasks") {
       const card = settings.task_ad_cards?.find((item) => item.slot === data.task_ad_slot);
-      if (!card?.enabled || card.network !== data.network)
+      if (!card?.enabled)
         throw new Error("This task ad card is not active. Refresh the Tasks page.");
     }
+    // Home page cards: Bonus coins (coin_reward) and Full energy (energy_refill).
+    const homeCard =
+      data.placement === "watch_earn"
+        ? data.ad_type === "energy_refill"
+          ? settings.home_ad_cards?.refill
+          : data.ad_type === "coin_reward"
+            ? settings.home_ad_cards?.bonus
+            : undefined
+        : undefined;
+    if (homeCard && !homeCard.enabled)
+      throw new Error(`${homeCard.title} is currently turned off.`);
+    // Task adverts are stored separately so they never use up the home card limits.
+    const storedType = data.placement === "tasks" ? "task_ad" : data.ad_type;
     if (data.ad_type === "energy_refill" && settings.refill_ad_enabled === false)
       throw new Error("Watch Ads to Refill is currently disabled.");
 
@@ -136,7 +153,7 @@ export const claimAdReward = createServerFn({ method: "POST" })
       .from("ad_views")
       .select("created_at")
       .eq("profile_id", profile.id)
-      .eq("ad_type", data.ad_type)
+      .eq("ad_type", storedType)
       .order("created_at", { ascending: false })
       .limit(1)
       .maybeSingle();
@@ -160,6 +177,20 @@ export const claimAdReward = createServerFn({ method: "POST" })
       }
     }
 
+    // Per-card daily limit (Bonus coins card)
+    if (homeCard && data.ad_type === "coin_reward" && homeCard.daily_limit > 0) {
+      const { count } = await supabaseAdmin
+        .from("ad_views")
+        .select("id", { count: "exact", head: true })
+        .eq("profile_id", profile.id)
+        .eq("ad_type", "coin_reward")
+        .gte("created_at", new Date(Date.now() - 86400000).toISOString());
+      if ((count ?? 0) >= homeCard.daily_limit)
+        throw new Error(
+          `You've watched all ${homeCard.daily_limit} ${homeCard.title} ads for today.`,
+        );
+    }
+
     let refillCount = 0;
     if (data.ad_type === "energy_refill") {
       const { count } = await supabaseAdmin
@@ -169,8 +200,9 @@ export const claimAdReward = createServerFn({ method: "POST" })
         .eq("ad_type", "energy_refill")
         .gte("created_at", new Date(Date.now() - 86400000).toISOString());
       refillCount = count ?? 0;
-      if (settings.refill_daily_uses > 0 && refillCount >= settings.refill_daily_uses)
-        throw new Error("Daily refill advert limit reached.");
+      const refillLimit = refillDailyLimit(settings);
+      if (refillLimit > 0 && refillCount >= refillLimit)
+        throw new Error(`You've used all ${refillLimit} energy refills for today.`);
       const refillUnit = Number(settings.refill_amount || profile.energy_max);
       if (settings.refill_daily_max > 0 && refillCount * refillUnit >= settings.refill_daily_max)
         throw new Error("Daily refill maximum reached.");
@@ -179,10 +211,8 @@ export const claimAdReward = createServerFn({ method: "POST" })
     let rewardCoins = 0;
 
     if (data.ad_type === "coin_reward") {
-      const perNetwork = data.network
-        ? Number(settings.ad_networks?.[data.network]?.reward_coins ?? 0)
-        : 0;
-      rewardCoins = perNetwork > 0 ? perNetwork : Number(settings.ad_coin_reward);
+      // Always the amount shown on the card, whichever network served the ad.
+      rewardCoins = Number(settings.ad_coin_reward);
       update = {
         coins: profile.coins + rewardCoins,
         total_earned: profile.total_earned + rewardCoins,
@@ -204,7 +234,7 @@ export const claimAdReward = createServerFn({ method: "POST" })
 
     await supabaseAdmin.from("ad_views").insert({
       profile_id: profile.id,
-      ad_type: data.ad_type,
+      ad_type: storedType,
       reward_coins: rewardCoins,
       block_id: data.network ?? null,
     });
@@ -220,6 +250,61 @@ export const claimAdReward = createServerFn({ method: "POST" })
       return { profile: shapeProfile(updated as ProfileRow), reward: rewardCoins };
     }
     return { profile: shapeProfile(profile), reward: rewardCoins };
+  });
+
+/** Refill card limit: the card's own number, else the older "daily uses" setting. */
+function refillDailyLimit(settings: Awaited<ReturnType<typeof getSettings>>) {
+  const card = Number(settings.home_ad_cards?.refill?.daily_limit ?? 0);
+  return card > 0 ? card : Number(settings.refill_daily_uses ?? 0);
+}
+
+/** How many Bonus / Refill ads this player has left today, and any cooldown. */
+export const getHomeAdStatus = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => z.object({ initData: z.string() }).parse(d))
+  .handler(async ({ data }) => {
+    const [{ profile }, settings] = await Promise.all([loadProfile(data.initData), getSettings()]);
+    const since = new Date(Date.now() - 86400000).toISOString();
+    const { data: rows } = await supabaseAdmin
+      .from("ad_views")
+      .select("ad_type, created_at")
+      .eq("profile_id", profile.id)
+      .in("ad_type", ["coin_reward", "energy_refill"])
+      .gte("created_at", since)
+      .order("created_at", { ascending: false })
+      .limit(1000);
+    const list = (rows ?? []) as { ad_type: string; created_at: string }[];
+    const one = (type: "coin_reward" | "energy_refill", limit: number, cooldown: number) => {
+      const mine = list.filter((r) => r.ad_type === type);
+      const last = mine[0] ? new Date(mine[0].created_at).getTime() : 0;
+      const wait = last
+        ? Math.max(0, Math.ceil((cooldown * 1000 - (Date.now() - last)) / 1000))
+        : 0;
+      const oldest =
+        mine.length && limit > 0 && mine.length >= limit
+          ? mine[Math.min(mine.length, limit) - 1]
+          : null;
+      return {
+        used: mine.length,
+        limit,
+        remaining: limit > 0 ? Math.max(0, limit - mine.length) : null,
+        cooldown_seconds: wait,
+        // When the limit is reached, the next ad unlocks 24h after the oldest counted one.
+        resets_in_seconds: oldest
+          ? Math.max(
+              0,
+              Math.ceil((new Date(oldest.created_at).getTime() + 86400000 - Date.now()) / 1000),
+            )
+          : 0,
+      };
+    };
+    return {
+      bonus: one(
+        "coin_reward",
+        Number(settings.home_ad_cards?.bonus?.daily_limit ?? 0),
+        settings.ad_cooldown_seconds,
+      ),
+      refill: one("energy_refill", refillDailyLimit(settings), settings.tap_ad_cooldown_seconds),
+    };
   });
 
 // In-game ad break (Fofo Gemstone style): the game pauses, an ad plays, and
@@ -295,14 +380,12 @@ export const recordGameAdView = createServerFn({ method: "POST" })
       reason = "Ad reward cooldown is still running.";
     }
 
-    await supabaseAdmin
-      .from("ad_views")
-      .insert({
-        profile_id: profile.id,
-        ad_type: "game_ad",
-        reward_coins: reward,
-        block_id: data.network,
-      });
+    await supabaseAdmin.from("ad_views").insert({
+      profile_id: profile.id,
+      ad_type: "game_ad",
+      reward_coins: reward,
+      block_id: data.network,
+    });
     if (reward <= 0) return { credited: false, reward: 0, reason, profile: shapeProfile(profile) };
     const { data: updated, error } = await supabaseAdmin
       .from("profiles")

@@ -176,28 +176,64 @@ export function useAdsgram() {
     return tryProviders(gameOrder());
   }, [settings.ads_enabled, settings.game_ads_enabled, tryProviders, gameOrder]);
 
-  /** Play a specific AdsGram block or Monetag zone configured for a task card. */
-  const showTaskAd = useCallback(async (network: "adsgram" | "monetag", blockId: string) => {
-    const id = blockId.trim();
-    if (!settings.ads_enabled || !id || settings.ad_providers?.[network] === false) return null;
-    try {
-      if (!(await requestAdConsent())) return null;
-      const started = Date.now();
-      if (network === "adsgram") {
-        if (!window.Adsgram) return null;
-        const controller = window.Adsgram.init({ blockId: id });
-        const result = await controller.show();
-        return result.done === true ? { network, durationMs: Date.now() - started } : null;
+  /**
+   * Play an ad for a card (Bonus, Refill, task cards). Tries the card's chosen
+   * network first, with the card's own block/zone ID when set. If that network
+   * has no ad, any other enabled network is tried. Returns null when no network
+   * had an ad (the caller tells the player nothing is available).
+   */
+  const showPlacementAd = useCallback(
+    async (
+      network: AdNetworkKey,
+      blockId = "",
+    ): Promise<(Shown & { fallback: boolean }) | null> => {
+      if (!settings.ads_enabled) return null;
+      try {
+        if (!(await requestAdConsent())) return null;
+      } catch {
+        return null;
       }
-      const fn = (window as unknown as Record<string, unknown>)[`show_${id}`];
-      if (typeof fn !== "function") return null;
-      await (fn as () => Promise<void>)();
-      return { network, durationMs: Date.now() - started };
-    } catch (e) {
-      console.warn("Task ad failed:", e);
-      return null;
-    }
-  }, [settings.ads_enabled, settings.ad_providers]);
+      const id = blockId.trim();
+      const enabled = (k: AdNetworkKey) =>
+        k === "adsgalaxy"
+          ? !!settings.ad_providers?.adsgalaxy
+          : settings.ad_providers?.[k] !== false;
+      const withTimeout = (p: Promise<boolean>) =>
+        Promise.race([
+          p.catch(() => false),
+          new Promise<boolean>((r) => setTimeout(() => r(false), 20000)),
+        ]);
 
-  return { showAd, showAdDetailed, showGameAd, showGameAdBreak, showTaskAd };
+      if (enabled(network)) {
+        const started = Date.now();
+        let ok = false;
+        if (id && network === "adsgram" && window.Adsgram) {
+          ok = await withTimeout(
+            (async () => (await window.Adsgram!.init({ blockId: id }).show()).done === true)(),
+          );
+        } else if (id && network === "monetag") {
+          const fn = (window as unknown as Record<string, unknown>)[`show_${id}`];
+          ok =
+            typeof fn === "function"
+              ? await withTimeout((fn as () => Promise<void>)().then(() => true))
+              : false;
+        } else {
+          ok = await withTimeout(runners()[network]());
+        }
+        if (ok) return { network, durationMs: Date.now() - started, fallback: false };
+      }
+      const rest = AD_NETWORK_KEYS.filter((k) => k !== network);
+      const shown = await tryProviders(rest);
+      return shown ? { ...shown, fallback: true } : null;
+    },
+    [settings.ads_enabled, settings.ad_providers, runners, tryProviders],
+  );
+
+  /** Task cards use the same chosen-network-then-fallback flow. */
+  const showTaskAd = useCallback(
+    (network: "adsgram" | "monetag", blockId: string) => showPlacementAd(network, blockId),
+    [showPlacementAd],
+  );
+
+  return { showAd, showAdDetailed, showGameAd, showGameAdBreak, showTaskAd, showPlacementAd };
 }
