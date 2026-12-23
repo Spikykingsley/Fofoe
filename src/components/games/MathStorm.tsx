@@ -16,11 +16,12 @@ function makeQ(level: number): Q {
     const delta = Math.max(1, Math.round(Math.abs(answer) * 0.15)) * (Math.random() < 0.5 ? -1 : 1);
     set.add(answer + delta + Math.floor(Math.random() * 5) - 2);
   }
-  return {
-    text: `${a} ${op} ${b}`,
-    answer,
-    options: [...set].sort(() => Math.random() - 0.5),
-  };
+  const options = [...set];
+  for (let i = options.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [options[i], options[j]] = [options[j]!, options[i]!];
+  }
+  return { text: `${a} ${op} ${b}`, answer, options };
 }
 
 export function MathStorm({
@@ -98,7 +99,7 @@ export function MathStorm({
         {q.options.map((o) => (
           <button
             key={o}
-            onPointerDown={() => answer(o)}
+            onClick={() => answer(o)}
             className="rounded-xl bg-white/5 py-4 text-lg font-bold tabular-nums active:scale-[0.97]"
           >
             {o}
