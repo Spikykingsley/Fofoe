@@ -10,9 +10,9 @@ const CHANNEL = "https://t.me/Ninjatutlpay";
 const PAGE = 20;
 
 /** Payout proofs copied from Fofo Gemstone (Ninja Turtle payout channel). Shown only when the admin turns "Show Proofs" ON. */
-export function PayoutProofs() {
+export function PayoutProofs({ preview = false }: { preview?: boolean }) {
   const settings = useSettings();
-  const enabled = settings.show_proofs === true;
+  const enabled = preview || settings.show_proofs === true;
   const custom = settings.custom_payout_proofs ?? [];
   const [proofs, setProofs] = useState<Proof[]>([]);
   const [shown, setShown] = useState(PAGE);
@@ -45,8 +45,9 @@ export function PayoutProofs() {
         </a>
       </div>
       <p className="text-[11px] text-muted-foreground">
-        Real TON payouts from our Ninja Turtle app (@Ninjatutbot). Each one can be checked on
-        Tonviewer.
+        {preview
+          ? "Published historical TON payout records shown for preview. Open each transaction in Tonviewer to inspect its on-chain details."
+          : "Published TON payout records. Each transaction can be checked on Tonviewer."}
       </p>
       {all.length === 0 ? (
         <p className="text-xs text-muted-foreground text-center py-2">Loading proofs…</p>
