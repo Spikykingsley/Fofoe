@@ -120,7 +120,7 @@ function GamesPage() {
             <button
               key={g.key}
               onPointerDown={() => { haptic("light"); void startGame(g.key); }}
-              disabled={stats.data ? !stats.data.enabled : false}
+              disabled={stats.data ? (!stats.data.enabled || stats.data.per_game_settings?.[g.key]?.enabled === false) : false}
               className="flex items-center gap-3 rounded-2xl card-glass p-4 text-left disabled:opacity-40"
             >
               <div className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-primary/30 to-accent/20 text-2xl">
