@@ -96,7 +96,6 @@ export function DodgeStorm({
         onPointerMove={(e) => {
           if (e.buttons || e.pointerType === "touch") move(e.clientX);
         }}
-        onTouchMove={(e) => move(e.touches[0]!.clientX)}
         className="relative h-72 touch-none overflow-hidden rounded-2xl bg-black/40 ring-1 ring-white/10"
       >
         {blocks.map((b) => (
