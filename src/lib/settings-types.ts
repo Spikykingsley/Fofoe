@@ -1,6 +1,17 @@
 // Shared (client-safe) shape of the admin-editable app settings.
 export type AppSettings = {
   ad_network_primary: string;
+  ad_placements: Record<string, boolean>;
+  ad_providers: Record<string, boolean>;
+  ad_provider_order: string[];
+  adsgalaxy_placement_id: string;
+  game_controls_enabled: boolean;
+  per_game_settings: Record<string, { daily_plays: number; reward_per_point: number; min_score: number; max_daily_earnings: number }>;
+  game_ad_rules: { before_enabled: boolean; after_enabled: boolean; before_every_games: number; after_every_games: number };
+  refill_ad_enabled: boolean;
+  refill_daily_uses: number;
+  refill_amount: number;
+  refill_daily_max: number;
   adsgram_block_id: string;
   monetag_zone_id: string;
   ads_enabled: boolean;
@@ -38,6 +49,17 @@ export type AppSettings = {
 
 export const DEFAULT_SETTINGS: AppSettings = {
   ad_network_primary: "adsgram",
+  ad_placements: { home: true, game_start: false, during_game: false, game_reward: false, after_game: false, tasks: false, watch_earn: true, withdrawal: false, interstitial: false, banner: false },
+  ad_providers: { adsgram: true, monetag: true, adsgalaxy: true },
+  ad_provider_order: ["adsgram", "monetag", "adsgalaxy"],
+  adsgalaxy_placement_id: "",
+  game_controls_enabled: false,
+  per_game_settings: { reflex: { daily_plays: 0, reward_per_point: 12, min_score: 0, max_daily_earnings: 0 }, memory: { daily_plays: 0, reward_per_point: 60, min_score: 0, max_daily_earnings: 0 }, math: { daily_plays: 0, reward_per_point: 25, min_score: 0, max_daily_earnings: 0 }, dodge: { daily_plays: 0, reward_per_point: 8, min_score: 0, max_daily_earnings: 0 } },
+  game_ad_rules: { before_enabled: false, after_enabled: false, before_every_games: 1, after_every_games: 1 },
+  refill_ad_enabled: true,
+  refill_daily_uses: 0,
+  refill_amount: 1000,
+  refill_daily_max: 0,
   adsgram_block_id: "int-40342",
   monetag_zone_id: "11456060",
   ads_enabled: true,
