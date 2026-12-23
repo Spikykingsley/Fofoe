@@ -72,15 +72,12 @@ export function useAdsgram() {
     if (!settings.ads_enabled) return true;
     const consented = await requestAdConsent();
     if (!consented) return false;
-    const primaryFirst = settings.ad_network_primary === "monetag";
-    const order = primaryFirst ? [showMonetag, showAdsgram] : [showAdsgram, showMonetag];
+    const order = [showAdsgram, showMonetag];
     for (const fn of order) {
       if (await fn()) return true;
     }
-    // No SDK available (dev / blocked): let the flow continue; the server
-    // still enforces cooldowns and daily caps.
-    await new Promise((r) => setTimeout(r, 300));
-    return true;
+    // No provider confirmed an ad view. Do not issue an ad reward or refill.
+    return false;
   }, [settings.ads_enabled, settings.ad_network_primary, showAdsgram, showMonetag]);
 
 
