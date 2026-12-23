@@ -104,14 +104,15 @@ export const claimAdReward = createServerFn({ method: "POST" })
         initData: z.string(),
         ad_type: z.enum(["coin_reward", "energy_refill", "daily_double"]),
         network: z.enum(["adsgram", "monetag", "adsgalaxy"]).optional(),
+        placement: z.enum(["watch_earn", "tasks"]).default("watch_earn"),
       })
       .parse(d),
   )
   .handler(async ({ data }) => {
     const [{ profile }, settings] = await Promise.all([loadProfile(data.initData), getSettings()]);
     if (!settings.ads_enabled) throw new Error("Ads are currently disabled.");
-    if (settings.ad_placements?.watch_earn === false)
-      throw new Error("Watch & Earn adverts are currently disabled.");
+    if (settings.ad_placements?.[data.placement] === false)
+      throw new Error(data.placement === "tasks" ? "Task adverts are currently disabled." : "Watch & Earn adverts are currently disabled.");
     if (data.ad_type === "energy_refill" && settings.refill_ad_enabled === false)
       throw new Error("Watch Ads to Refill is currently disabled.");
 
