@@ -186,6 +186,7 @@ export function useAdsgram() {
     async (
       network: AdNetworkKey,
       blockId = "",
+      allowFallback = true,
     ): Promise<(Shown & { fallback: boolean }) | null> => {
       if (!settings.ads_enabled) return null;
       try {
@@ -222,6 +223,7 @@ export function useAdsgram() {
         }
         if (ok) return { network, durationMs: Date.now() - started, fallback: false };
       }
+      if (!allowFallback) return null;
       const rest = AD_NETWORK_KEYS.filter((k) => k !== network);
       const shown = await tryProviders(rest);
       return shown ? { ...shown, fallback: true } : null;
