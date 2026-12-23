@@ -157,9 +157,9 @@ function TasksPage() {
     if (watchingAd !== null) return;
     setWatchingAd(card.slot);
     try {
-      const shown = await showTaskAd(card.network, card.block_id);
+      const shown = await showTaskAd(card.network, card.block_id, card.fallback_enabled === true);
       if (!shown) {
-        toast.info("No ad network has an ad available right now. Please try again later.");
+        toast.info(card.fallback_enabled ? "No enabled ad network has an ad available right now. Please try again later." : `No ${card.network === "adsgram" ? "AdsGram" : "Monetag"} ad is available for ${card.name}. Please try again later.`);
         return;
       }
       const result = await claimAdReward({
