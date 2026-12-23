@@ -105,6 +105,11 @@ export function useAdsgram() {
 
   const showGameAd = useCallback(async (): Promise<boolean> => {
     if (!settings.ads_enabled) return false;
+    try {
+      if (!(await requestAdConsent())) return false;
+    } catch {
+      return false;
+    }
     const order = [
       ...(settings.ad_providers?.adsgram !== false ? [showAdsgram] : []),
       ...(settings.ad_providers?.monetag !== false ? [showMonetag] : []),
