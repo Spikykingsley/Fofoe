@@ -1,4 +1,5 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Trophy, Crown } from "lucide-react";
 import { useTelegram } from "@/hooks/useTelegram";
@@ -24,6 +25,10 @@ function LeaderboardPage() {
   const tg = useTelegram();
   const profile = useProfile();
   const settings = useSettings();
+  const navigate = useNavigate();
+  useEffect(() => {
+    if (settings.top_players_enabled === false) void navigate({ to: "/", replace: true });
+  }, [settings.top_players_enabled, navigate]);
   const q = useQuery({
     queryKey: ["leaderboard", tg.initData],
     queryFn: () => getLeaderboard({ data: { initData: tg.initData } }),
@@ -31,7 +36,7 @@ function LeaderboardPage() {
     refetchInterval: 30000,
   });
 
-  if (!profile) return <div className="flex flex-1 items-center justify-center text-sm text-muted-foreground">Loading…</div>;
+  if (!profile || settings.top_players_enabled === false) return null;
 
   const list: any[] = q.data?.leaderboard ?? [];
 
@@ -39,9 +44,7 @@ function LeaderboardPage() {
     <>
       <Header coins={profile.coins} username={profile.username ?? profile.first_name ?? "Player"} photoUrl={profile.photo_url} />
       <main className="flex-1 px-4 pb-28 pt-4 space-y-4">
-        {settings.top_players_enabled === false ? (
-          <div className="rounded-2xl card-glass p-6 text-center text-sm text-muted-foreground">Top Players is temporarily unavailable.</div>
-        ) : <>
+        {<>
         <div className="text-center">
           <Trophy className="h-10 w-10 mx-auto text-primary" />
           <h1 className="text-2xl font-bold mt-1">Global Leaderboard</h1>
