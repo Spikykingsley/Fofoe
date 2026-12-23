@@ -112,12 +112,8 @@ export const claimAdReward = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const [{ profile }, settings] = await Promise.all([loadProfile(data.initData), getSettings()]);
     if (!settings.ads_enabled) throw new Error("Ads are currently disabled.");
-    if (settings.ad_placements?.[data.placement] === false)
-      throw new Error(
-        data.placement === "tasks"
-          ? "Task adverts are currently disabled."
-          : "Watch & Earn adverts are currently disabled.",
-      );
+    if (data.placement === "watch_earn" && settings.ad_placements?.watch_earn === false)
+      throw new Error("Watch & Earn adverts are currently disabled.");
     if (data.network && settings.ad_providers?.[data.network] === false)
       throw new Error("This ad provider is currently disabled.");
     if (data.placement === "tasks") {
