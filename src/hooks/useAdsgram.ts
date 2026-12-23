@@ -81,7 +81,7 @@ export function useAdsgram() {
    * and only after the player has agreed to see ads.
    */
   const showAd = useCallback(async (): Promise<boolean> => {
-    if (!settings.ads_enabled) return true;
+    if (!settings.ads_enabled) return false;
     const consented = await requestAdConsent();
     if (!consented) return false;
     const order = [
