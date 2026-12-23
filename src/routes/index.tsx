@@ -204,7 +204,7 @@ function Game() {
         </div>
 
         {/* Ad buttons */}
-        {settings.ad_placements?.watch_earn !== false && (
+        {settings.ad_placements?.home !== false && settings.ad_placements?.watch_earn !== false && (
         <div className="grid grid-cols-2 gap-3">
           <button
             onClick={watchAdForCoins}
