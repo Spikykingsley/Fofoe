@@ -113,7 +113,8 @@ export const claimAdReward = createServerFn({ method: "POST" })
       getSettings(),
     ]);
     if (!settings.ads_enabled) throw new Error("Ads are currently disabled.");
-    if (data.ad_type === "energy_refill" && (settings.refill_ad_enabled === false || settings.ad_placements?.watch_earn === false)) throw new Error("Watch Ads to Refill is currently disabled.");
+    if (settings.ad_placements?.watch_earn === false) throw new Error("Watch & Earn adverts are currently disabled.");
+    if (data.ad_type === "energy_refill" && settings.refill_ad_enabled === false) throw new Error("Watch Ads to Refill is currently disabled.");
 
     // Admin-configurable cooldown per ad placement
     const cooldownSeconds =
@@ -149,10 +150,13 @@ export const claimAdReward = createServerFn({ method: "POST" })
       }
     }
 
+    let refillCount = 0;
     if (data.ad_type === "energy_refill") {
-      const { count: refillCount } = await supabaseAdmin.from("ad_views").select("id", { count: "exact", head: true }).eq("profile_id", profile.id).eq("ad_type", "energy_refill").gte("created_at", new Date(Date.now() - 86400000).toISOString());
-      if (settings.refill_daily_uses > 0 && (refillCount ?? 0) >= settings.refill_daily_uses) throw new Error("Daily refill advert limit reached.");
-      if (settings.refill_daily_max > 0 && (refillCount ?? 0) * Number(settings.refill_amount) >= settings.refill_daily_max) throw new Error("Daily refill maximum reached.");
+      const { count } = await supabaseAdmin.from("ad_views").select("id", { count: "exact", head: true }).eq("profile_id", profile.id).eq("ad_type", "energy_refill").gte("created_at", new Date(Date.now() - 86400000).toISOString());
+      refillCount = count ?? 0;
+      if (settings.refill_daily_uses > 0 && refillCount >= settings.refill_daily_uses) throw new Error("Daily refill advert limit reached.");
+      const refillUnit = Number(settings.refill_amount || profile.energy_max);
+      if (settings.refill_daily_max > 0 && refillCount * refillUnit >= settings.refill_daily_max) throw new Error("Daily refill maximum reached.");
     }
     let update: Record<string, any> = {};
     let rewardCoins = 0;
@@ -164,8 +168,10 @@ export const claimAdReward = createServerFn({ method: "POST" })
         total_earned: profile.total_earned + rewardCoins,
       };
     } else if (data.ad_type === "energy_refill") {
+      const refillUnit = Number(settings.refill_amount || profile.energy_max);
+      const remainingDaily = settings.refill_daily_max > 0 ? Math.max(0, Number(settings.refill_daily_max) - refillCount * refillUnit) : refillUnit;
       update = {
-        energy: Math.min(profile.energy_max, computeEnergy(profile) + Number(settings.refill_amount || profile.energy_max)),
+        energy: Math.min(profile.energy_max, computeEnergy(profile) + Math.min(refillUnit, remainingDaily)),
         energy_updated_at: new Date().toISOString(),
       };
     }
