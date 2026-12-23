@@ -284,6 +284,7 @@ function TasksPage() {
                     >
                       <PlayCircle className="h-6 w-6 text-primary" />
                       <span className="text-sm font-bold">Watch {card.name}</span>
+                      <span className="text-xs font-bold text-primary">+{formatNumber(card.reward_coins ?? 500)} coins</span>
                       <span className="text-[10px] text-muted-foreground">
                         {watchingAd === card.slot
                           ? "Opening advert…"
