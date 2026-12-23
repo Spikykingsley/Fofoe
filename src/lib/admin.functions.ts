@@ -43,7 +43,7 @@ export const adminUpdateSettings = createServerFn({ method: "POST" })
     await requireAdmin(data.initData);
     const { error } = await supabaseAdmin
       .from("app_settings")
-      .update({ ...data.patch, auto_interstitial_enabled: false, ad_on_tap_enabled: false, ad_on_task_enabled: false, ad_on_boost_enabled: false, ad_on_checkin_enabled: false, ai_admin_autonomous: false } as never)
+      .update({ ...data.patch, ai_admin_autonomous: false } as never)
       .eq("id", true);
     if (error) throw error;
     invalidateSettings();
