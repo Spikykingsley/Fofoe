@@ -51,6 +51,7 @@ export function MemoryVault({
     const speed = Math.max(280, 620 - seq.length * 25);
     const id = setInterval(() => {
       if (ended.current) return clearInterval(id);
+      if (pausedRef.current) return;
       setFlash(seq[i]!);
       setTimeout(() => setFlash(-1), speed * 0.55);
       i += 1;
@@ -98,7 +99,7 @@ export function MemoryVault({
         {PADS.map((c, i) => (
           <button
             key={i}
-            onPointerDown={() => press(i)}
+            onClick={() => press(i)}
             className={`aspect-square rounded-2xl bg-gradient-to-br ${c} transition-opacity ${
               flash === i ? "opacity-100" : "opacity-25"
             }`}
