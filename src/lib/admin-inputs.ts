@@ -26,6 +26,7 @@ const homeAdCard = z.object({
   network: z.enum(["adsgram", "monetag", "adsgalaxy"]),
   block_id: z.string().trim().max(120),
   daily_limit: z.number().int().min(0).max(1000),
+  fallback_enabled: z.boolean().default(true),
 });
 
 export const settingsPatch = z
