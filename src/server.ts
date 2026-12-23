@@ -9,31 +9,6 @@ type ServerEntry = {
 
 let serverEntryPromise: Promise<ServerEntry> | undefined;
 
-// Nitro v3 attaches Cloudflare bindings to the incoming request runtime.
-// The TanStack Start server bundle uses process.env, so bridge only the app's
-// required bindings before loading SSR. Bindings are fixed per Worker version.
-function syncCloudflareBindingsToProcessEnv(request: Request): void {
-  const runtimeRequest = request as Request & {
-    runtime?: { cloudflare?: { env?: Record<string, unknown> } };
-  };
-  const bindings = runtimeRequest.runtime?.cloudflare?.env;
-  if (!bindings) return;
-  const names = [
-    "SUPABASE_URL",
-    "SUPABASE_SERVICE_ROLE_KEY",
-    "SUPABASE_PUBLISHABLE_KEY",
-    "VITE_SUPABASE_URL",
-    "VITE_SUPABASE_PUBLISHABLE_KEY",
-  ];
-
-  for (const name of names) {
-    const value = bindings[name];
-    if (typeof value === "string" && value.length > 0) {
-      process.env[name] = value;
-    }
-  }
-}
-
 async function getServerEntry(): Promise<ServerEntry> {
   if (!serverEntryPromise) {
     serverEntryPromise = import("@tanstack/react-start/server-entry").then(
