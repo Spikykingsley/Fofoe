@@ -4,10 +4,33 @@ import { consumeLastCapturedError } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";
 
 type ServerEntry = {
-  fetch: (request: Request, env: unknown, ctx: unknown) => Promise<Response> | Response;
+  fetch: (request: Request) => Promise<Response> | Response;
 };
 
 let serverEntryPromise: Promise<ServerEntry> | undefined;
+
+// Nitro v3 attaches Cloudflare bindings to the incoming request runtime.
+// Bridge the server-only Supabase bindings to process.env before SSR handlers run.
+function syncCloudflareBindingsToProcessEnv(request: Request): void {
+  const runtimeRequest = request as Request & {
+    runtime?: { cloudflare?: { env?: Record<string, unknown> } };
+  };
+  const bindings = runtimeRequest.runtime?.cloudflare?.env;
+  if (!bindings) return;
+
+  for (const name of [
+    "SUPABASE_URL",
+    "SUPABASE_SERVICE_ROLE_KEY",
+    "SUPABASE_PUBLISHABLE_KEY",
+    "VITE_SUPABASE_URL",
+    "VITE_SUPABASE_PUBLISHABLE_KEY",
+  ]) {
+    const value = bindings[name];
+    if (typeof value === "string" && value.length > 0) {
+      process.env[name] = value;
+    }
+  }
+}
 
 async function getServerEntry(): Promise<ServerEntry> {
   if (!serverEntryPromise) {
