@@ -231,11 +231,17 @@ export function useAdsgram() {
     [settings.ads_enabled, settings.ad_providers, runners, tryProviders],
   );
 
-  /** Task cards use the same chosen-network-then-fallback flow. */
+  /** Task cards use their own placement first. Optional fallback is limited to AdsGram/Monetag. */
   const showTaskAd = useCallback(
-    (network: "adsgram" | "monetag", blockId: string, allowFallback = false) =>
-      showPlacementAd(network, blockId, allowFallback),
-    [showPlacementAd],
+    async (network: "adsgram" | "monetag", blockId: string, allowFallback = false) => {
+      const primary = await showPlacementAd(network, blockId, false);
+      if (primary || !allowFallback) return primary;
+      const backup: "adsgram" | "monetag" = network === "adsgram" ? "monetag" : "adsgram";
+      if (settings.ad_providers?.[backup] === false) return null;
+      const shown = await showPlacementAd(backup, "", false);
+      return shown ? { ...shown, fallback: true } : null;
+    },
+    [showPlacementAd, settings.ad_providers],
   );
 
   return { showAd, showAdDetailed, showGameAd, showGameAdBreak, showTaskAd, showPlacementAd };
