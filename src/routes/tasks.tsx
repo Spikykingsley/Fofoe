@@ -278,8 +278,7 @@ function TasksPage() {
                       onClick={() => void watchTaskAd(card)}
                       disabled={
                         watchingAd !== null ||
-                        !settings.ads_enabled ||
-                        settings.ad_providers?.[card.network] === false
+                        !settings.ads_enabled
                       }
                       className="flex min-h-24 flex-col items-center justify-center gap-2 rounded-2xl card-glass p-3 text-center disabled:opacity-50"
                     >
