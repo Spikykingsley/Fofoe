@@ -9,6 +9,30 @@ type ServerEntry = {
 
 let serverEntryPromise: Promise<ServerEntry> | undefined;
 
+// Cloudflare passes runtime variables as the second argument to the Worker fetch
+// handler. The TanStack Start server bundle uses process.env, so copy only the
+// app's required bindings into this Worker isolate before loading SSR.
+// Bindings are fixed for a deployed Worker version, not user-specific.
+function syncCloudflareBindingsToProcessEnv(env: unknown): void {
+  if (!env || typeof env !== "object") return;
+
+  const bindings = env as Record<string, unknown>;
+  const names = [
+    "SUPABASE_URL",
+    "SUPABASE_SERVICE_ROLE_KEY",
+    "SUPABASE_PUBLISHABLE_KEY",
+    "VITE_SUPABASE_URL",
+    "VITE_SUPABASE_PUBLISHABLE_KEY",
+  ];
+
+  for (const name of names) {
+    const value = bindings[name];
+    if (typeof value === "string" && value.length > 0) {
+      process.env[name] = value;
+    }
+  }
+}
+
 async function getServerEntry(): Promise<ServerEntry> {
   if (!serverEntryPromise) {
     serverEntryPromise = import("@tanstack/react-start/server-entry").then(
@@ -47,6 +71,7 @@ function isH3SwallowedErrorBody(body: string): boolean {
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     try {
+      syncCloudflareBindingsToProcessEnv(env);
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
       return await normalizeCatastrophicSsrResponse(response);
