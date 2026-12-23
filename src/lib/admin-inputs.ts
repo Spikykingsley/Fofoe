@@ -87,6 +87,14 @@ export const settingsPatch = z
     game_ad_backup_network: adNetworkKey,
     ad_networks: z.record(adNetworkKey, adNetworkConfig),
     custom_payout_proofs: z.array(payoutProof).max(500),
+    task_ad_cards: z.array(z.object({
+      slot: z.number().int().min(1).max(4),
+      enabled: z.boolean(),
+      name: z.string().min(1).max(60),
+      network: z.enum(["adsgram", "monetag"]),
+      block_id: z.string().max(120),
+    })).length(4),
+    top_players_enabled: z.boolean(),
   })
   .partial();
 
