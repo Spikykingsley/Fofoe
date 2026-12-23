@@ -181,7 +181,7 @@ function AdScripts() {
 function Gate() {
   const tg = useTelegram();
   const path = useRouterState({ select: (st) => st.location.pathname });
-  const open = ["/privacy", "/terms", "/about"].includes(path);
+  const open = ["/privacy", "/terms", "/about", "/preview"].includes(path);
   if (tg.ready && tg.needsLogin && !open) {
     if (path === "/") return <PublicWebsite />;
     return <WebLogin />;
@@ -214,7 +214,7 @@ function PublicWebsite() {
               <p className="text-xs text-muted-foreground">Tap. Earn. Play.</p>
             </div>
           </div>
-          <button onClick={() => setShowLogin(true)} className="rounded-xl bg-primary px-4 py-2.5 text-xs font-bold text-primary-foreground">Sign in</button>
+          <div className="flex items-center gap-2"><a href="/preview" className="rounded-xl border border-primary/40 px-3 py-2.5 text-xs font-bold text-primary">Preview app</a><button onClick={() => setShowLogin(true)} className="rounded-xl bg-primary px-4 py-2.5 text-xs font-bold text-primary-foreground">Sign in</button></div>
         </header>
 
         <section className="mt-10 rounded-3xl border border-primary/20 bg-gradient-to-br from-primary/15 via-card to-accent/10 p-6 text-center shadow-xl sm:p-9">
@@ -222,7 +222,7 @@ function PublicWebsite() {
           <p className="mt-5 text-xs font-bold uppercase tracking-[0.25em] text-primary">Welcome to TapStar</p>
           <h2 className="mt-2 text-3xl font-black leading-tight sm:text-4xl">Tap. Play. Earn rewards.</h2>
           <p className="mx-auto mt-3 max-w-lg text-sm leading-6 text-muted-foreground">Explore the TapStar experience on the web or open it inside Telegram. You can browse this preview without signing in.</p>
-          <button onClick={() => setShowLogin(true)} className="mt-6 rounded-xl bg-primary px-7 py-3 text-sm font-extrabold text-primary-foreground shadow-lg">Sign in to play</button>
+          <div className="mt-6 flex flex-wrap justify-center gap-3"><a href="/preview" className="rounded-xl border border-primary/50 px-6 py-3 text-sm font-extrabold text-primary">Preview the app</a><button onClick={() => setShowLogin(true)} className="rounded-xl bg-primary px-7 py-3 text-sm font-extrabold text-primary-foreground shadow-lg">Sign in to play</button></div>
           <p className="mt-3 text-[11px] text-muted-foreground">Telegram and browser sign-in are supported. Account actions require authentication.</p>
         </section>
 
