@@ -104,6 +104,9 @@ export const settingsPatch = z
           name: z.string().min(1).max(60),
           network: z.enum(["adsgram", "monetag"]),
           block_id: z.string().max(120),
+          reward_coins: z.number().int().min(0).max(100000000).default(500),
+          daily_limit: z.number().int().min(0).max(1000).default(10),
+          fallback_enabled: z.boolean().default(false),
         }),
       )
       .length(4),
