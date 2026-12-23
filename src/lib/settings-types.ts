@@ -58,7 +58,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   game_ad_rules: { before_enabled: false, after_enabled: false, before_every_games: 1, after_every_games: 1 },
   refill_ad_enabled: true,
   refill_daily_uses: 0,
-  refill_amount: 1000,
+  refill_amount: 0,
   refill_daily_max: 0,
   adsgram_block_id: "int-40342",
   monetag_zone_id: "11456060",
