@@ -1,67 +1,48 @@
 # TapStar
 
-TapStar is a Telegram Mini App built with TanStack Start, React, TypeScript, and Supabase.
-
-## Repository status
-
-The complete application source must be present in this repository before a deployment can succeed. A successful Cloudflare build has not yet been verified.
+TapStar is a Telegram mini app built with TanStack Start, React, TypeScript, and Supabase.
 
 ## Supabase
 
-- Project ID: `ynyseditkbosctgfkkwe`
-- Project URL: `https://ynyseditkbosctgfkkwe.supabase.co`
-- Database migrations are in `supabase/migrations/`.
+The project is configured for the separate TapStar Supabase project:
 
-Never commit the Supabase service-role key or Telegram bot token. Never expose either value through a `VITE_*` variable.
+- Project ref: `ynyseditkbosctgfkkwe`
+- URL: `https://ynyseditkbosctgfkkwe.supabase.co`
+
+The database schema migrations are in `supabase/migrations/`. Never put the Supabase service-role key or Telegram bot token in a `VITE_*` variable or commit them to Git.
 
 ## Local development
 
-Requires Node.js 22 or later.
+Requires Node.js 22 or later and a package manager that supports `bun.lock`.
 
 ```sh
 npm install
 npm run dev
 ```
 
-Production build:
+For a production build, set `VITE_APP_URL` to the real public HTTPS app URL, then run:
 
 ```sh
 npm run build
 ```
 
-## Cloudflare Workers deployment
+## Cloudflare deployment
 
-The source project's `vite.config.ts` uses `@lovable.dev/vite-tanstack-config`, whose configuration enables Nitro with a Cloudflare target. Deploy this as a **Workers application**, not as a static-only Pages site.
+This app uses the Nitro Cloudflare target supplied by `@lovable.dev/vite-tanstack-config`. Deploy it as a Cloudflare Workers app using the generated Nitro output, not as a plain static-only Pages upload. Connect the GitHub repository to Cloudflare Workers Builds and use the build command `npm run build`. Confirm the generated output directory in the build log before setting a custom output path.
 
-For Cloudflare Workers Builds, use:
+Configure these variables/secrets in the Cloudflare Worker settings:
 
-- Root directory: `/`
-- Build command: `npm run build`
-- Do not set a static assets output directory unless the successful build log explicitly identifies one.
-- Keep the deployment command generated/configured for the Nitro Cloudflare output; do not assume a generic static-site publish command.
+| Variable | Type | Purpose |
+| --- | --- | --- |
+| `VITE_SUPABASE_URL` | variable | Browser Supabase URL |
+| `VITE_SUPABASE_PUBLISHABLE_KEY` | variable | Browser Supabase publishable key |
+| `SUPABASE_URL` | variable | Server Supabase URL |
+| `SUPABASE_PUBLISHABLE_KEY` | variable | Server auth key |
+| `VITE_APP_URL` | variable | Real public HTTPS app URL |
+| `VITE_TONCONNECT_MANIFEST_URL` | variable | TON Connect manifest URL |
+| `APP_URL` | variable | Real public HTTPS app URL |
+| `PUBLIC_APP_URL` | variable | Real public HTTPS app URL |
+| `SUPABASE_SERVICE_ROLE_KEY` | secret | Server-only Supabase service role key |
+| `TELEGRAM_BOT_TOKEN` | secret | Server-only Telegram bot token |
 
-The repository must contain the full app source, including `package.json`, `vite.config.ts`, `src/`, `public/`, and the required scripts, before triggering a build.
-
-### Cloudflare variables and secrets
-
-Set these as Worker variables where applicable:
-
-- `VITE_SUPABASE_URL`
-- `VITE_SUPABASE_PUBLISHABLE_KEY`
-- `SUPABASE_URL`
-- `SUPABASE_PUBLISHABLE_KEY`
-- `VITE_APP_URL`
-- `VITE_TONCONNECT_MANIFEST_URL`
-- `APP_URL`
-- `PUBLIC_APP_URL`
-
-Set these as **secrets**, never as public variables:
-
-- `SUPABASE_SERVICE_ROLE_KEY`
-- `TELEGRAM_BOT_TOKEN`
-
-Use the real deployed HTTPS URL for the app and TON Connect manifest after Cloudflare assigns the production hostname. Then rebuild/redeploy so the manifest URL is correct.
-
-## Verification
-
-Do not treat the app as deployed until the full source is present, the Cloudflare production build succeeds, and the deployed URL has been opened and tested. The AI admin integration may also require provider credentials outside the original Lovable environment.
+After Cloudflare assigns the production URL, update the URL variables and redeploy so the TON Connect manifest points to the real app domain. The AI admin route also depends on the Lovable AI Gateway package and may need its provider credentials configured for non-Lovable hosting.

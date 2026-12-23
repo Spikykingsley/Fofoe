@@ -1,0 +1,5 @@
+TapStar source export
+
+This archive contains the app source and project configuration, not installed dependencies or compiled output.
+Private local environment files were intentionally excluded. Add your own required runtime configuration in your deployment environment before running the app.
+Install dependencies with bun install, then start the development server with bun run dev.

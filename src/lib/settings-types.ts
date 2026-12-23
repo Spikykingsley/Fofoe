@@ -1,0 +1,100 @@
+// Shared (client-safe) shape of the admin-editable app settings.
+export type AppSettings = {
+  ad_network_primary: string;
+  adsgram_block_id: string;
+  monetag_zone_id: string;
+  ads_enabled: boolean;
+  ad_cooldown_seconds: number;
+  tap_ad_cooldown_seconds: number;
+  task_ad_cooldown_seconds: number;
+  auto_interstitial_enabled: boolean;
+  auto_interstitial_minutes: number;
+  ad_on_tap_enabled: boolean;
+  ad_on_tap_every_taps: number;
+  ad_on_task_enabled: boolean;
+  ad_on_boost_enabled: boolean;
+  ad_on_checkin_enabled: boolean;
+  daily_ad_limit: number;
+  ad_coin_reward: number;
+  base_tap_power: number;
+  base_energy_max: number;
+  referral_bonus: number;
+  daily_rewards: number[];
+  withdrawals_enabled: boolean;
+  stars_rate: number;
+  min_withdrawal_stars: number;
+  ton_withdrawals_enabled: boolean;
+  ton_rate: number;
+  min_withdrawal_ton: number;
+  games_enabled: boolean;
+  game_daily_reward_cap: number;
+  energy_regen_seconds: number;
+  maintenance_mode: boolean;
+  announcement: string | null;
+  ai_admin_enabled: boolean;
+  ai_admin_autonomous: boolean;
+};
+
+
+export const DEFAULT_SETTINGS: AppSettings = {
+  ad_network_primary: "adsgram",
+  adsgram_block_id: "int-40342",
+  monetag_zone_id: "11456060",
+  ads_enabled: true,
+  ad_cooldown_seconds: 300,
+  tap_ad_cooldown_seconds: 300,
+  task_ad_cooldown_seconds: 120,
+  auto_interstitial_enabled: false,
+  auto_interstitial_minutes: 5,
+  ad_on_tap_enabled: false,
+  ad_on_tap_every_taps: 0,
+  ad_on_task_enabled: false,
+  ad_on_boost_enabled: false,
+  ad_on_checkin_enabled: false,
+  daily_ad_limit: 40,
+  ad_coin_reward: 500,
+  base_tap_power: 1,
+  base_energy_max: 1000,
+  referral_bonus: 5000,
+  daily_rewards: [500, 1000, 2500, 5000, 10000, 25000, 50000],
+  withdrawals_enabled: false,
+  stars_rate: 10000,
+  min_withdrawal_stars: 50,
+  ton_withdrawals_enabled: false,
+  ton_rate: 1_000_000,
+  min_withdrawal_ton: 1,
+  games_enabled: true,
+  game_daily_reward_cap: 20000,
+  energy_regen_seconds: 3,
+  maintenance_mode: false,
+  announcement: null,
+  ai_admin_enabled: true,
+  ai_admin_autonomous: false,
+};
+
+
+
+export type TaskRow = {
+  id: string;
+  slug: string;
+  title: string;
+  description: string | null;
+  task_type: string;
+  target_url: string | null;
+  reward: number;
+  active: boolean;
+  sort_order: number;
+  frequency: "once" | "daily" | "repeatable";
+  cooldown_minutes: number;
+  max_completions_per_user: number;
+  max_total_completions: number;
+  total_completions: number;
+  requires_proof: boolean;
+  proof_type: "none" | "screenshot" | "text" | "both";
+  proof_instructions: string | null;
+  requires_ad: boolean;
+  auto_approve: boolean;
+  icon: string | null;
+  starts_at: string | null;
+  ends_at: string | null;
+};
