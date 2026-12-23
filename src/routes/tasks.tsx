@@ -139,7 +139,7 @@ function TasksPage() {
         toast.info("No advert is available right now. Please try again later.");
         return;
       }
-      const result = await claimAdReward({ data: { initData: tg.initData, ad_type: "coin_reward", network: shown.network, placement: "tasks" } });
+      const result = await claimAdReward({ data: { initData: tg.initData, ad_type: "coin_reward", network: shown.network, placement: "tasks", task_ad_slot: card.slot } });
       setProfile(result.profile);
       toast.success(`+${formatNumber(result.reward)} coins from ${card.name}!`);
     } catch (error) {
