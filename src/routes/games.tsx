@@ -42,7 +42,7 @@ function GamesPage() {
   const tg = useTelegram();
   const profile = useProfile();
   const settings = useSettings();
-  const { showAd } = useAdsgram();
+  const { showGameAd } = useAdsgram();
   const qc = useQueryClient();
   const [active, setActive] = useState<GameKey | null>(null);
   const [busy, setBusy] = useState(false);
@@ -61,7 +61,7 @@ function GamesPage() {
   async function startGame(game: GameKey) {
     const rules = settings.game_ad_rules;
     if (settings.ads_enabled && settings.ad_placements?.game_start && rules?.before_enabled && frequencyDue(Number(rules.before_every_games ?? 1))) {
-      await showAd(); // A failed advert never prevents the game from starting.
+      await showGameAd(); // A failed advert never prevents the game from starting.
     }
     setActive(game);
   }
@@ -74,7 +74,7 @@ function GamesPage() {
       if (settings.ads_enabled && settings.ad_placements?.game_reward) await showAd();
       const res = await claimGameReward({ data: { initData: tg.initData, game, score } });
       if (settings.ads_enabled && settings.ad_placements?.after_game && settings.game_ad_rules?.after_enabled && frequencyDue(Number(settings.game_ad_rules.after_every_games ?? 1))) {
-        void showAd(); // Ad availability never changes the earned game reward.
+        void showGameAd(); // Ad availability never changes the earned game reward.
       }
       setProfile(res.profile);
       haptic(res.reward > 0 ? "success" : "medium");
