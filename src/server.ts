@@ -9,14 +9,15 @@ type ServerEntry = {
 
 let serverEntryPromise: Promise<ServerEntry> | undefined;
 
-// Cloudflare passes runtime variables as the second argument to the Worker fetch
-// handler. The TanStack Start server bundle uses process.env, so copy only the
-// app's required bindings into this Worker isolate before loading SSR.
-// Bindings are fixed for a deployed Worker version, not user-specific.
-function syncCloudflareBindingsToProcessEnv(env: unknown): void {
-  if (!env || typeof env !== "object") return;
-
-  const bindings = env as Record<string, unknown>;
+// Nitro v3 attaches Cloudflare bindings to the incoming request runtime.
+// The TanStack Start server bundle uses process.env, so bridge only the app's
+// required bindings before loading SSR. Bindings are fixed per Worker version.
+function syncCloudflareBindingsToProcessEnv(request: Request): void {
+  const runtimeRequest = request as Request & {
+    runtime?: { cloudflare?: { env?: Record<string, unknown> } };
+  };
+  const bindings = runtimeRequest.runtime?.cloudflare?.env;
+  if (!bindings) return;
   const names = [
     "SUPABASE_URL",
     "SUPABASE_SERVICE_ROLE_KEY",
@@ -69,11 +70,11 @@ function isH3SwallowedErrorBody(body: string): boolean {
 }
 
 export default {
-  async fetch(request: Request, env: unknown, ctx: unknown) {
+  async fetch(request: Request) {
     try {
-      syncCloudflareBindingsToProcessEnv(env);
+      syncCloudflareBindingsToProcessEnv(request);
       const handler = await getServerEntry();
-      const response = await handler.fetch(request, env, ctx);
+      const response = await handler.fetch(request);
       return await normalizeCatastrophicSsrResponse(response);
     } catch (error) {
       console.error(error);
