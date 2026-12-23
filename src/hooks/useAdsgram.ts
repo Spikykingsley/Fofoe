@@ -233,7 +233,8 @@ export function useAdsgram() {
 
   /** Task cards use the same chosen-network-then-fallback flow. */
   const showTaskAd = useCallback(
-    (network: "adsgram" | "monetag", blockId: string) => showPlacementAd(network, blockId),
+    (network: "adsgram" | "monetag", blockId: string, allowFallback = false) =>
+      showPlacementAd(network, blockId, allowFallback),
     [showPlacementAd],
   );
 
