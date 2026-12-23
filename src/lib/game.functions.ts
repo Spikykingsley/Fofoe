@@ -116,10 +116,15 @@ export const claimAdReward = createServerFn({ method: "POST" })
       throw new Error("Watch & Earn adverts are currently disabled.");
     if (data.network && settings.ad_providers?.[data.network] === false)
       throw new Error("This ad provider is currently disabled.");
+    const taskCard =
+      data.placement === "tasks"
+        ? settings.task_ad_cards?.find((item) => item.slot === data.task_ad_slot)
+        : undefined;
     if (data.placement === "tasks") {
-      const card = settings.task_ad_cards?.find((item) => item.slot === data.task_ad_slot);
-      if (!card?.enabled)
+      if (!taskCard?.enabled)
         throw new Error("This task ad card is not active. Refresh the Tasks page.");
+      if (data.network && data.network !== taskCard.network && taskCard.fallback_enabled !== true)
+        throw new Error("This ad network is not allowed for this card.");
     }
     // Home page cards: Bonus coins (coin_reward) and Full energy (energy_refill).
     const homeCard =
@@ -133,7 +138,7 @@ export const claimAdReward = createServerFn({ method: "POST" })
     if (homeCard && !homeCard.enabled)
       throw new Error(`${homeCard.title} is currently turned off.`);
     // Task adverts are stored separately so they never use up the home card limits.
-    const storedType = data.placement === "tasks" ? "task_ad" : data.ad_type;
+    const storedType = data.placement === "tasks" ? `task_ad_${data.task_ad_slot}` : data.ad_type;
     if (data.ad_type === "energy_refill" && settings.refill_ad_enabled === false)
       throw new Error("Watch Ads to Refill is currently disabled.");
 
@@ -158,6 +163,19 @@ export const claimAdReward = createServerFn({ method: "POST" })
       if (waitMs > 0) {
         throw new Error(`Next ad available in ${Math.ceil(waitMs / 1000)}s.`);
       }
+    }
+
+    // Each task card has its own 24-hour watch limit.
+    if (taskCard && taskCard.daily_limit > 0) {
+      const since = new Date(Date.now() - 86400000).toISOString();
+      const { count } = await supabaseAdmin
+        .from("ad_views")
+        .select("id", { count: "exact", head: true })
+        .eq("profile_id", profile.id)
+        .eq("ad_type", storedType)
+        .gte("created_at", since);
+      if ((count ?? 0) >= taskCard.daily_limit)
+        throw new Error(`You've watched all ${taskCard.daily_limit} ${taskCard.name} ads for today.`);
     }
 
     // Daily ad cap
@@ -208,7 +226,7 @@ export const claimAdReward = createServerFn({ method: "POST" })
 
     if (data.ad_type === "coin_reward") {
       // Always the amount shown on the card, whichever network served the ad.
-      rewardCoins = Number(settings.ad_coin_reward);
+      rewardCoins = taskCard ? Number(taskCard.reward_coins ?? 0) : Number(settings.ad_coin_reward);
       update = {
         coins: profile.coins + rewardCoins,
         total_earned: profile.total_earned + rewardCoins,
