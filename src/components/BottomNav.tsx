@@ -24,7 +24,7 @@ export function BottomNav() {
     >
       <ul className={`grid ${visibleItems.length === 5 ? "grid-cols-5" : "grid-cols-6"}`}>
 
-        {items.map(({ to, label, icon: Icon }) => {
+        {visibleItems.map(({ to, label, icon: Icon }) => {
           const active = location.pathname === to;
           return (
             <li key={to}>
