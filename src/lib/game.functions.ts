@@ -641,7 +641,8 @@ export const claimGameReward = createServerFn({ method: "POST" })
 
     const score = Math.min(data.score, GAME_MAX_SCORE[data.game] ?? 0);
     const gameSettings = settings.per_game_settings?.[data.game];
-    if (settings.game_controls_enabled) {
+    if (gameSettings?.enabled === false) throw new Error("This game is currently disabled by the admin.");
+    if (settings.game_play_limits_enabled) {
       const since = new Date(Date.now() - 86400000).toISOString();
       const { count: plays } = await supabaseAdmin.from("game_scores").select("id", { count: "exact", head: true }).eq("profile_id", profile.id).eq("game", data.game).gte("created_at", since);
       if (Number(gameSettings?.daily_plays ?? 0) > 0 && (plays ?? 0) >= Number(gameSettings.daily_plays)) throw new Error("This game daily play limit has been reached.");
