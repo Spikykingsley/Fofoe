@@ -4,7 +4,8 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { Gamepad2, Trophy, X } from "lucide-react";
 import { useTelegram, haptic } from "@/hooks/useTelegram";
-import { useProfile, setProfile } from "@/hooks/useProfile";
+import { useProfile, setProfile, useSettings } from "@/hooks/useProfile";
+import { useAdsgram } from "@/hooks/useAdsgram";
 import { getGameStats, claimGameReward } from "@/lib/game.functions";
 import { Header } from "@/components/Header";
 import { BottomNav } from "@/components/BottomNav";
@@ -40,6 +41,8 @@ const GAMES: { key: GameKey; name: string; blurb: string; emoji: string }[] = [
 function GamesPage() {
   const tg = useTelegram();
   const profile = useProfile();
+  const settings = useSettings();
+  const { showAd } = useAdsgram();
   const qc = useQueryClient();
   const [active, setActive] = useState<GameKey | null>(null);
   const [busy, setBusy] = useState(false);
@@ -50,12 +53,29 @@ function GamesPage() {
     enabled: tg.ready && !!tg.initData && !!profile,
   });
 
+  function frequencyDue(every: number) {
+    const completed = Number(stats.data?.plays_24h ?? 0);
+    return every > 0 && (completed + 1) % every === 0;
+  }
+
+  async function startGame(game: GameKey) {
+    const rules = settings.game_ad_rules;
+    if (settings.ads_enabled && settings.ad_placements?.game_start && rules?.before_enabled && frequencyDue(Number(rules.before_every_games ?? 1))) {
+      await showAd(); // A failed advert never prevents the game from starting.
+    }
+    setActive(game);
+  }
+
   async function finish(game: GameKey, score: number) {
     setActive(null);
     if (busy) return;
     setBusy(true);
     try {
+      if (settings.ads_enabled && settings.ad_placements?.game_reward) await showAd();
       const res = await claimGameReward({ data: { initData: tg.initData, game, score } });
+      if (settings.ads_enabled && settings.ad_placements?.after_game && settings.game_ad_rules?.after_enabled && frequencyDue(Number(settings.game_ad_rules.after_every_games ?? 1))) {
+        void showAd(); // Ad availability never changes the earned game reward.
+      }
       setProfile(res.profile);
       haptic(res.reward > 0 ? "success" : "medium");
       toast[res.reward > 0 ? "success" : "info"](
@@ -99,7 +119,7 @@ function GamesPage() {
           {GAMES.map((g) => (
             <button
               key={g.key}
-              onPointerDown={() => { haptic("light"); setActive(g.key); }}
+              onPointerDown={() => { haptic("light"); void startGame(g.key); }}
               disabled={stats.data ? !stats.data.enabled : false}
               className="flex items-center gap-3 rounded-2xl card-glass p-4 text-left disabled:opacity-40"
             >
