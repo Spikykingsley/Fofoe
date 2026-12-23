@@ -91,7 +91,7 @@ export function ReflexRush({
         {Array.from({ length: 9 }).map((_, i) => (
           <button
             key={i}
-            onPointerDown={() => hit(i)}
+            onClick={() => hit(i)}
             className={`aspect-square rounded-xl transition-colors ${
               i === cell
                 ? "bg-gradient-to-br from-primary to-accent shadow-[0_0_24px_oklch(0.72_0.19_45/0.6)]"
