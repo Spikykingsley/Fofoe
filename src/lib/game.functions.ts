@@ -105,6 +105,7 @@ export const claimAdReward = createServerFn({ method: "POST" })
         ad_type: z.enum(["coin_reward", "energy_refill", "daily_double"]),
         network: z.enum(["adsgram", "monetag", "adsgalaxy"]).optional(),
         placement: z.enum(["watch_earn", "tasks"]).default("watch_earn"),
+        task_ad_slot: z.number().int().min(1).max(4).optional(),
       })
       .parse(d),
   )
@@ -113,14 +114,23 @@ export const claimAdReward = createServerFn({ method: "POST" })
     if (!settings.ads_enabled) throw new Error("Ads are currently disabled.");
     if (settings.ad_placements?.[data.placement] === false)
       throw new Error(data.placement === "tasks" ? "Task adverts are currently disabled." : "Watch & Earn adverts are currently disabled.");
+    if (data.network && settings.ad_providers?.[data.network] === false)
+      throw new Error("This ad provider is currently disabled.");
+    if (data.placement === "tasks") {
+      const card = settings.task_ad_cards?.find((item) => item.slot === data.task_ad_slot);
+      if (!card?.enabled || card.network !== data.network)
+        throw new Error("This task ad card is not active. Refresh the Tasks page.");
+    }
     if (data.ad_type === "energy_refill" && settings.refill_ad_enabled === false)
       throw new Error("Watch Ads to Refill is currently disabled.");
 
     // Admin-configurable cooldown per ad placement
     const cooldownSeconds =
-      data.ad_type === "energy_refill"
-        ? settings.tap_ad_cooldown_seconds
-        : settings.ad_cooldown_seconds;
+      data.placement === "tasks"
+        ? settings.task_ad_cooldown_seconds
+        : data.ad_type === "energy_refill"
+          ? settings.tap_ad_cooldown_seconds
+          : settings.ad_cooldown_seconds;
 
     const { data: recent } = await supabaseAdmin
       .from("ad_views")
