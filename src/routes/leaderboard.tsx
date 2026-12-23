@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { Trophy, Crown } from "lucide-react";
 import { useTelegram } from "@/hooks/useTelegram";
-import { useProfile } from "@/hooks/useProfile";
+import { useProfile, useSettings } from "@/hooks/useProfile";
 import { getLeaderboard } from "@/lib/game.functions";
 import { Header } from "@/components/Header";
 import { BottomNav } from "@/components/BottomNav";
@@ -23,10 +23,11 @@ export const Route = createFileRoute("/leaderboard")({
 function LeaderboardPage() {
   const tg = useTelegram();
   const profile = useProfile();
+  const settings = useSettings();
   const q = useQuery({
     queryKey: ["leaderboard", tg.initData],
     queryFn: () => getLeaderboard({ data: { initData: tg.initData } }),
-    enabled: tg.ready && !!tg.initData && !!profile,
+    enabled: tg.ready && !!tg.initData && !!profile && settings.top_players_enabled !== false,
     refetchInterval: 30000,
   });
 
@@ -38,6 +39,9 @@ function LeaderboardPage() {
     <>
       <Header coins={profile.coins} username={profile.username ?? profile.first_name ?? "Player"} photoUrl={profile.photo_url} />
       <main className="flex-1 px-4 pb-28 pt-4 space-y-4">
+        {settings.top_players_enabled === false ? (
+          <div className="rounded-2xl card-glass p-6 text-center text-sm text-muted-foreground">Top Players is temporarily unavailable.</div>
+        ) : <>
         <div className="text-center">
           <Trophy className="h-10 w-10 mx-auto text-primary" />
           <h1 className="text-2xl font-bold mt-1">Global Leaderboard</h1>
@@ -70,6 +74,7 @@ function LeaderboardPage() {
             <div className="rounded-2xl card-glass p-6 text-center text-sm text-muted-foreground">Be the first to tap!</div>
           )}
         </div>
+        </>}
       </main>
       <BottomNav />
     </>
