@@ -176,5 +176,28 @@ export function useAdsgram() {
     return tryProviders(gameOrder());
   }, [settings.ads_enabled, settings.game_ads_enabled, tryProviders, gameOrder]);
 
-  return { showAd, showAdDetailed, showGameAd, showGameAdBreak };
+  /** Play a specific AdsGram block or Monetag zone configured for a task card. */
+  const showTaskAd = useCallback(async (network: "adsgram" | "monetag", blockId: string) => {
+    const id = blockId.trim();
+    if (!settings.ads_enabled || !id || settings.ad_providers?.[network] === false) return null;
+    try {
+      if (!(await requestAdConsent())) return null;
+      const started = Date.now();
+      if (network === "adsgram") {
+        if (!window.Adsgram) return null;
+        const controller = window.Adsgram.init({ blockId: id });
+        const result = await controller.show();
+        return result.done === true ? { network, durationMs: Date.now() - started } : null;
+      }
+      const fn = (window as unknown as Record<string, unknown>)[`show_${id}`];
+      if (typeof fn !== "function") return null;
+      await (fn as () => Promise<void>)();
+      return { network, durationMs: Date.now() - started };
+    } catch (e) {
+      console.warn("Task ad failed:", e);
+      return null;
+    }
+  }, [settings.ads_enabled, settings.ad_providers]);
+
+  return { showAd, showAdDetailed, showGameAd, showGameAdBreak, showTaskAd };
 }
