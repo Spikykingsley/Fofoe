@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
+import { PayoutProofs } from "@/components/PayoutProofs";
 
 export const Route = createFileRoute("/preview")({
   head: () => ({ meta: [{ title: "TapStar App Preview" }] }),
@@ -111,6 +112,7 @@ function AppPreview() {
             <div><h1 className="text-xl font-black">👛 Wallet & Withdrawals</h1><p className="mt-1 text-xs text-muted-foreground">Preview of the account wallet area.</p></div>
             <section className="rounded-2xl card-glass p-4"><div className="text-xs text-muted-foreground">Available demo balance</div><div className="mt-1 text-3xl font-black text-gradient-gold">12,500</div><div className="mt-4 rounded-xl bg-white/5 p-3 text-xs text-muted-foreground">Your real balance, payout methods and withdrawal eligibility appear after you sign in.</div></section>
             <button disabled className="w-full rounded-xl bg-primary py-3 text-sm font-bold text-primary-foreground opacity-50">Withdraw (sign in required)</button>
+            <PayoutProofs preview />
           </>
         )}
       </main>
