@@ -218,9 +218,8 @@ export const claimAdReward = createServerFn({ method: "POST" })
       const refillLimit = refillDailyLimit(settings);
       if (refillLimit > 0 && refillCount >= refillLimit)
         throw new Error(`You've used all ${refillLimit} energy refills for today.`);
-      const refillUnit = Number(settings.refill_amount || profile.energy_max);
-      if (settings.refill_daily_max > 0 && refillCount * refillUnit >= settings.refill_daily_max)
-        throw new Error("Daily refill maximum reached.");
+      // Each successful refill restores the player's energy all the way to its current maximum.
+
     }
     let update: Record<string, any> = {};
     let rewardCoins = 0;
@@ -233,16 +232,8 @@ export const claimAdReward = createServerFn({ method: "POST" })
         total_earned: profile.total_earned + rewardCoins,
       };
     } else if (data.ad_type === "energy_refill") {
-      const refillUnit = Number(settings.refill_amount || profile.energy_max);
-      const remainingDaily =
-        settings.refill_daily_max > 0
-          ? Math.max(0, Number(settings.refill_daily_max) - refillCount * refillUnit)
-          : refillUnit;
       update = {
-        energy: Math.min(
-          profile.energy_max,
-          computeEnergy(profile) + Math.min(refillUnit, remainingDaily),
-        ),
+        energy: profile.energy_max,
         energy_updated_at: new Date().toISOString(),
       };
     }
