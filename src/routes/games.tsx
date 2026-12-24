@@ -108,6 +108,19 @@ function GamesPage() {
     return every > 0 && (completed + 1) % every === 0;
   }
 
+  // This cooldown only suppresses optional ads; it never blocks game play or rewards.
+  function gameAdCooldownReady(placement: "before" | "after", minutes: number) {
+    if (minutes <= 0 || typeof window === "undefined") return true;
+    const key = `tapstar-game-ad-${placement}-last-shown`;
+    const last = Number(window.localStorage.getItem(key) ?? 0);
+    return !last || Date.now() - last >= minutes * 60_000;
+  }
+  function markGameAdShown(placement: "before" | "after") {
+    if (typeof window !== "undefined") {
+      window.localStorage.setItem(`tapstar-game-ad-${placement}-last-shown`, String(Date.now()));
+    }
+  }
+
   async function startGame(game: GameKey) {
     if (startingRef.current || busy) return;
     startingRef.current = true;
@@ -116,9 +129,12 @@ function GamesPage() {
       adsOnGames &&
       settings.ad_placements?.game_start &&
       rules?.before_enabled &&
-      frequencyDue(Number(rules.before_every_games ?? 1))
+      frequencyDue(Number(rules.before_every_games ?? 1)) &&
+      gameAdCooldownReady("before", Number(rules.before_cooldown_minutes ?? 0))
     ) {
-      await showGameAd().catch(() => false); // A failed advert never prevents the game from starting.
+      const shown = await showGameAd().catch(() => false);
+      if (shown) markGameAdShown("before");
+      // A missing ad never prevents the game from starting.
     }
     setActive(game);
     startingRef.current = false;
@@ -135,9 +151,12 @@ function GamesPage() {
         adsOnGames &&
         settings.ad_placements?.after_game &&
         settings.game_ad_rules?.after_enabled &&
-        frequencyDue(Number(settings.game_ad_rules.after_every_games ?? 1))
+        frequencyDue(Number(settings.game_ad_rules.after_every_games ?? 1)) &&
+        gameAdCooldownReady("after", Number(settings.game_ad_rules.after_cooldown_minutes ?? 0))
       ) {
-        void showGameAd(); // Ad availability never changes the earned game reward.
+        void showGameAd().then((shown) => {
+          if (shown) markGameAdShown("after");
+        }); // Ad availability never changes the earned game reward.
       }
       setProfile(res.profile);
       haptic(res.reward > 0 ? "success" : "medium");
