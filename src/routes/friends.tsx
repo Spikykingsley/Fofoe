@@ -10,7 +10,7 @@ import { BottomNav } from "@/components/BottomNav";
 import { formatNumber } from "@/lib/utils";
 
 // Set this after registering your bot: replace with @your_bot_name
-const BOT_USERNAME = "your_bot_username";
+const BOT_USERNAME = "Vibetapbot";
 
 export const Route = createFileRoute("/friends")({
   head: () => ({
