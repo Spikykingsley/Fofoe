@@ -145,7 +145,9 @@ export function useAdsgram() {
   const gameOrder = useCallback((): AdNetworkKey[] => {
     const first = settings.game_ad_primary_network ?? "adsgram";
     const backup = settings.game_ad_backup_network ?? "monetag";
-    return [...new Set<AdNetworkKey>([first, backup, ...AD_NETWORK_KEYS])];
+    // Only try the explicitly selected primary and backup. Never show a third
+    // network unexpectedly, and only attempt backup after primary returns no ad.
+    return [...new Set<AdNetworkKey>([first, backup])];
   }, [settings.game_ad_primary_network, settings.game_ad_backup_network]);
 
   /** Rewarded ad that reports which network served it (for per-network rewards and stats). */
