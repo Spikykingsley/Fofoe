@@ -768,6 +768,11 @@ function AdsPanel({
           value={rules?.before_every_games ?? 1}
           set={(v) => setRules({ ...rules, before_every_games: Math.max(1, v) })}
         />
+        <NumberField
+          label="Before-game ad cooldown (minutes; 0 = off)"
+          value={rules?.before_cooldown_minutes ?? 0}
+          set={(v) => setRules({ ...rules, before_cooldown_minutes: Math.max(0, v) })}
+        />
         <Toggle
           label="Show advert after games"
           checked={rules?.after_enabled ?? false}
@@ -777,6 +782,11 @@ function AdsPanel({
           label="After-game frequency (every N games)"
           value={rules?.after_every_games ?? 1}
           set={(v) => setRules({ ...rules, after_every_games: Math.max(1, v) })}
+        />
+        <NumberField
+          label="After-game ad cooldown (minutes; 0 = off)"
+          value={rules?.after_cooldown_minutes ?? 0}
+          set={(v) => setRules({ ...rules, after_cooldown_minutes: Math.max(0, v) })}
         />
         <SaveButton
           busy={save.isPending}
