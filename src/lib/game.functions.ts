@@ -114,8 +114,6 @@ export const claimAdReward = createServerFn({ method: "POST" })
     if (!settings.ads_enabled) throw new Error("Ads are currently disabled.");
     if (data.placement === "tasks" && settings.ad_placements?.tasks === false) throw new Error("Task adverts are currently disabled.");
     if (data.placement === "watch_earn" && settings.ad_placements?.watch_earn === false) throw new Error("Watch & Earn adverts are currently disabled.");
-    if (data.placement === "watch_earn" && settings.ad_placements?.watch_earn === false)
-      throw new Error("Watch & Earn adverts are currently disabled.");
     if (data.network && settings.ad_providers?.[data.network] === false)
       throw new Error("This ad provider is currently disabled.");
     const taskCard =
