@@ -22,6 +22,8 @@ export type AppSettings = {
     after_enabled: boolean;
     before_every_games: number;
     after_every_games: number;
+    before_cooldown_minutes?: number;
+    after_cooldown_minutes?: number;
   };
   refill_ad_enabled: boolean;
   refill_daily_uses: number;
