@@ -599,7 +599,6 @@ function AdsPanel({
                 );
               }}
             >
-              <HomeAdCardsAdmin value={value} initData={initData} onSaved={onSaved} />
               {AD_NETWORK_KEYS.map((k) => (
                 <option key={k} value={k}>
                   {AD_NETWORK_NAMES[k]}
@@ -630,6 +629,7 @@ function AdsPanel({
       {AD_NETWORK_KEYS.map((k) => (
         <AdCard key={k} netKey={k} value={value} initData={initData} onSaved={onSaved} />
       ))}
+      <HomeAdCardsAdmin value={value} initData={initData} onSaved={onSaved} />
       <Card>
         <h2 className="font-bold">Advertising placements</h2>
         <p className="mt-1 text-[11px] text-muted-foreground">
