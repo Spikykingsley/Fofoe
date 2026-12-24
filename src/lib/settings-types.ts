@@ -108,7 +108,7 @@ export type HomeAdCard = {
 export type HomeAdCards = { bonus: HomeAdCard; refill: HomeAdCard };
 
 export const DEFAULT_HOME_AD_CARDS: HomeAdCards = {
-  bonus: { enabled: true, title: "Bonus coins", network: "adsgram", block_id: "", daily_limit: 10, fallback_enabled: true },
+  bonus: { enabled: true, title: "Bonus coins", network: "adsgram", block_id: "", daily_limit: 10, fallback_enabled: false },
   refill: { enabled: true, title: "Full energy", network: "adsgram", block_id: "", daily_limit: 5, fallback_enabled: true },
 };
 
@@ -129,7 +129,7 @@ export function normalizeHomeAdCards(value: unknown): HomeAdCards {
       daily_limit: Number.isFinite(Number(c.daily_limit))
         ? Math.max(0, Math.floor(Number(c.daily_limit)))
         : d.daily_limit,
-      fallback_enabled: typeof c.fallback_enabled === "boolean" ? c.fallback_enabled : true,
+      fallback_enabled: typeof c.fallback_enabled === "boolean" ? c.fallback_enabled : false,
     };
   };
   return { bonus: one("bonus"), refill: one("refill") };
