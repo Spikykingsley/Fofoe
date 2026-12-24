@@ -109,7 +109,7 @@ export type HomeAdCards = { bonus: HomeAdCard; refill: HomeAdCard };
 
 export const DEFAULT_HOME_AD_CARDS: HomeAdCards = {
   bonus: { enabled: true, title: "Bonus coins", network: "adsgram", block_id: "", daily_limit: 10, fallback_enabled: false },
-  refill: { enabled: true, title: "Full energy", network: "adsgram", block_id: "", daily_limit: 5, fallback_enabled: true },
+  refill: { enabled: true, title: "Full energy", network: "adsgram", block_id: "", daily_limit: 5, fallback_enabled: false },
 };
 
 export function normalizeHomeAdCards(value: unknown): HomeAdCards {
