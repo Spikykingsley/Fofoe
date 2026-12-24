@@ -15,6 +15,7 @@ import { Toaster } from "sonner";
 import { AdConsentDialog } from "@/components/AdConsentDialog";
 import { useSettings } from "@/hooks/useProfile";
 import { useTelegram } from "@/hooks/useTelegram";
+import { useAdsgram } from "@/hooks/useAdsgram";
 import { WebLogin } from "@/components/WebLogin";
 
 function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
@@ -127,6 +128,27 @@ function RootShell({ children }: { children: ReactNode }) {
       </body>
     </html>
   );
+}
+
+/** Automatic interstitials run only when the master and placement switches are enabled. */
+function AutomaticInterstitials() {
+  const settings = useSettings();
+  const { showPlacementAd } = useAdsgram();
+  useEffect(() => {
+    if (!settings.ads_enabled || !settings.auto_interstitial_enabled || settings.ad_placements?.interstitial === false) return;
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const interval = Math.max(1, Number(settings.auto_interstitial_minutes) || 5) * 60_000;
+    const run = async () => {
+      if (cancelled) return;
+      const network = settings.ad_network_primary === "monetag" || settings.ad_network_primary === "adsgalaxy" ? settings.ad_network_primary : "adsgram";
+      await showPlacementAd(network, "", false).catch(() => null);
+      if (!cancelled) timer = setTimeout(run, interval);
+    };
+    timer = setTimeout(run, 1500);
+    return () => { cancelled = true; if (timer) clearTimeout(timer); };
+  }, [settings.ads_enabled, settings.auto_interstitial_enabled, settings.auto_interstitial_minutes, settings.ad_placements?.interstitial, settings.ad_network_primary, showPlacementAd]);
+  return null;
 }
 
 /** Ad SDKs are injected after first paint so they never delay the game UI. */
@@ -262,6 +284,7 @@ function RootComponent() {
         <Gate />
       </div>
       <AdScripts />
+      <AutomaticInterstitials />
       <AdConsentDialog />
       <Toaster position="top-center" theme="dark" richColors closeButton={false} />
     </QueryClientProvider>
