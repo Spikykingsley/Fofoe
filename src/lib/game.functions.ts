@@ -112,6 +112,8 @@ export const claimAdReward = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const [{ profile }, settings] = await Promise.all([loadProfile(data.initData), getSettings()]);
     if (!settings.ads_enabled) throw new Error("Ads are currently disabled.");
+    if (data.placement === "tasks" && settings.ad_placements?.tasks === false) throw new Error("Task adverts are currently disabled.");
+    if (data.placement === "watch_earn" && settings.ad_placements?.watch_earn === false) throw new Error("Watch & Earn adverts are currently disabled.");
     if (data.placement === "watch_earn" && settings.ad_placements?.watch_earn === false)
       throw new Error("Watch & Earn adverts are currently disabled.");
     if (data.network && settings.ad_providers?.[data.network] === false)
@@ -135,7 +137,7 @@ export const claimAdReward = createServerFn({ method: "POST" })
             ? settings.home_ad_cards?.bonus
             : undefined
         : undefined;
-    if (homeCard && !homeCard.enabled)
+    if (homeCard && (!homeCard.enabled || settings.ad_placements?.home === false))
       throw new Error(`${homeCard.title} is currently turned off.`);
     // Task adverts are stored separately so they never use up the home card limits.
     const storedType = data.placement === "tasks" ? `task_ad_${data.task_ad_slot}` : data.ad_type;
