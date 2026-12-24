@@ -167,7 +167,7 @@ export function useAdsgram() {
 
   /** In-game ad break: returns the serving network and how long the ad played, or null when no ad was available. */
   const showGameAdBreak = useCallback(async (): Promise<Shown | null> => {
-    if (!settings.ads_enabled || settings.game_ads_enabled === false) return null;
+    if (!settings.ads_enabled || settings.game_ads_enabled === false || settings.ad_placements?.during_game === false) return null;
     try {
       if (!(await requestAdConsent())) return null;
     } catch {
@@ -186,7 +186,7 @@ export function useAdsgram() {
     async (
       network: AdNetworkKey,
       blockId = "",
-      allowFallback = true,
+      allowFallback = false,
     ): Promise<(Shown & { fallback: boolean }) | null> => {
       if (!settings.ads_enabled) return null;
       try {
