@@ -263,7 +263,7 @@ function TasksPage() {
         </section>
 
         {/* Admin-configured task advert cards */}
-        {(settings.task_ad_cards ?? []).some((card) => card.enabled) && (
+        {settings.ad_placements?.tasks !== false && (settings.task_ad_cards ?? []).some((card) => card.enabled) && (
             <section>
               <h2 className="mb-2 flex items-center gap-2 text-lg font-bold">
                 <PlayCircle className="h-5 w-5 text-primary" /> Watch Ads
@@ -278,7 +278,8 @@ function TasksPage() {
                       onClick={() => void watchTaskAd(card)}
                       disabled={
                         watchingAd !== null ||
-                        !settings.ads_enabled
+                        !settings.ads_enabled ||
+                        settings.ad_placements?.tasks === false
                       }
                       className="flex min-h-24 flex-col items-center justify-center gap-2 rounded-2xl card-glass p-3 text-center disabled:opacity-50"
                     >
