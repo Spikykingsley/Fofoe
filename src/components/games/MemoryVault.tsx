@@ -22,68 +22,85 @@ export function MemoryVault({
   const [step, setStep] = useState(0);
   const ended = useRef(false);
   const pausedRef = useRef(paused);
-  const wasPaused = useRef(false);
+  const timers = useRef<Set<ReturnType<typeof setTimeout>>>(new Set());
   pausedRef.current = paused;
 
-  // After an ad break, replay the current sequence so nothing was missed.
-  useEffect(() => {
-    if (paused) {
-      wasPaused.current = true;
-      return;
-    }
-    if (wasPaused.current && !ended.current) {
-      wasPaused.current = false;
-      setSeq((s) => [...s]);
-    }
-  }, [paused]);
+  function clearTimers() {
+    timers.current.forEach((timer) => clearTimeout(timer));
+    timers.current.clear();
+  }
+
+  function schedule(callback: () => void, delay: number) {
+    const timer = setTimeout(() => {
+      timers.current.delete(timer);
+      callback();
+    }, delay);
+    timers.current.add(timer);
+  }
 
   useEffect(() => {
     setSeq([Math.floor(Math.random() * 4)]);
     return () => {
       ended.current = true;
+      clearTimers();
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Every pause cancels every pending flash. On resume, the whole current
+  // sequence is replayed from the beginning so no input is lost.
   useEffect(() => {
-    if (!seq.length || ended.current) return;
-    setShowing(true);
-    let i = 0;
-    const speed = Math.max(280, 620 - seq.length * 25);
-    const id = setInterval(() => {
-      if (ended.current) return clearInterval(id);
-      if (pausedRef.current) return;
-      setFlash(seq[i]!);
-      setTimeout(() => setFlash(-1), speed * 0.55);
-      i += 1;
-      if (i >= seq.length) {
-        clearInterval(id);
-        setTimeout(() => {
-          setShowing(false);
-          setStep(0);
-        }, speed);
-      }
-    }, speed);
-    return () => clearInterval(id);
-  }, [seq]);
-
-  function press(i: number) {
-    if (showing || ended.current || pausedRef.current) return;
-    if (seq[step] !== i) {
-      haptic("error");
-      ended.current = true;
-      onEnd(seq.length - 1);
+    clearTimers();
+    setFlash(-1);
+    if (paused || !seq.length || ended.current) {
+      if (paused) setShowing(true);
       return;
     }
+
+    setShowing(true);
+    setStep(0);
+    const speed = Math.max(320, 680 - seq.length * 22);
+    seq.forEach((pad, index) => {
+      const start = (index + 1) * speed;
+      schedule(() => {
+        if (pausedRef.current || ended.current) return;
+        setFlash(pad);
+        schedule(() => setFlash(-1), speed * 0.55);
+      }, start);
+    });
+    schedule(() => {
+      if (pausedRef.current || ended.current) return;
+      setFlash(-1);
+      setShowing(false);
+      setStep(0);
+    }, (seq.length + 1) * speed);
+
+    return clearTimers;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [seq, paused]);
+
+  function press(index: number) {
+    if (showing || ended.current || pausedRef.current) return;
+    if (seq[step] !== index) {
+      haptic("error");
+      ended.current = true;
+      clearTimers();
+      onEnd(Math.max(0, seq.length - 1));
+      return;
+    }
+
     haptic("light");
-    setFlash(i);
-    setTimeout(() => setFlash(-1), 140);
+    setFlash(index);
+    schedule(() => setFlash(-1), 140);
+
     if (step + 1 === seq.length) {
-      setTimeout(() => {
-        if (ended.current) return;
-        setSeq((s) => [...s, Math.floor(Math.random() * 4)]);
+      setShowing(true);
+      schedule(() => {
+        if (ended.current || pausedRef.current) return;
+        setSeq((current) => [...current, Math.floor(Math.random() * 4)]);
       }, 420);
     } else {
-      setStep(step + 1);
+      setStep((current) => current + 1);
     }
   }
 
@@ -93,17 +110,18 @@ export function MemoryVault({
         <span>
           Level: <span className="font-bold text-foreground tabular-nums">{seq.length}</span>
         </span>
-        <span>{showing ? "Watch…" : "Your turn"}</span>
+        <span>{paused ? "Paused" : showing ? "Watch…" : "Your turn"}</span>
       </div>
       <div className="grid grid-cols-2 gap-2">
-        {PADS.map((c, i) => (
+        {PADS.map((className, index) => (
           <button
-            key={i}
-            onClick={() => press(i)}
-            className={`aspect-square rounded-2xl bg-gradient-to-br ${c} transition-opacity ${
-              flash === i ? "opacity-100" : "opacity-25"
+            key={index}
+            onClick={() => press(index)}
+            disabled={paused || showing}
+            className={`aspect-square rounded-2xl bg-gradient-to-br ${className} transition-opacity disabled:cursor-default ${
+              flash === index ? "opacity-100" : "opacity-25"
             }`}
-            aria-label={`pad ${i + 1}`}
+            aria-label={`pad ${index + 1}`}
           />
         ))}
       </div>
