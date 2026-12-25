@@ -12,6 +12,7 @@ export function DodgeStorm({
   paused?: boolean;
 }) {
   const areaRef = useRef<HTMLDivElement | null>(null);
+  const pointerId = useRef<number | null>(null);
   const [playerX, setPlayerX] = useState(50);
   const [blocks, setBlocks] = useState<Block[]>([]);
   const [score, setScore] = useState(0);
@@ -29,33 +30,50 @@ export function DodgeStorm({
     let list: Block[] = [];
 
     const loop = (now: number) => {
-      const dt = Math.min(48, now - last);
+      const dt = Math.min(40, Math.max(0, now - last));
       last = now;
       if (ended.current) return;
       if (pausedRef.current) {
         raf = requestAnimationFrame(loop);
         return;
       }
+
       spawn += dt;
-      const difficulty = 1 + scoreRef.current * 0.06;
-      if (spawn > Math.max(220, 620 - scoreRef.current * 14)) {
-        spawn = 0;
-        const w = 12 + Math.random() * 16;
-        list.push({ id: id++, x: Math.random() * (100 - w), y: -12, w, v: 0.028 * difficulty });
+      const difficulty = Math.min(3.5, 1 + scoreRef.current * 0.045);
+      const spawnEvery = Math.max(300, 650 - scoreRef.current * 8);
+      if (spawn >= spawnEvery) {
+        spawn -= spawnEvery;
+        const w = 12 + Math.random() * 12;
+        list.push({
+          id: id++,
+          x: Math.random() * (100 - w),
+          y: -8,
+          w,
+          v: 0.024 * difficulty,
+        });
       }
+
+      const areaHeight = areaRef.current?.clientHeight ?? 288;
+      const playerTop = ((areaHeight - 8 - 20) / areaHeight) * 100;
+      const playerBottom = ((areaHeight - 8) / areaHeight) * 100;
       let dead = false;
-      list = list.filter((b) => {
-        b.y += b.v * dt * 100;
-        if (b.y > 86 && b.y < 100) {
-          if (px.current + 7 > b.x && px.current - 7 < b.x + b.w) dead = true;
-        }
-        if (b.y > 108) {
+
+      list = list.filter((block) => {
+        block.y += block.v * dt * 100;
+        const overlapsVertically =
+          block.y < playerBottom && block.y + 7 > playerTop;
+        const overlapsHorizontally =
+          px.current + 7 > block.x && px.current - 7 < block.x + block.w;
+        if (overlapsVertically && overlapsHorizontally) dead = true;
+
+        if (block.y > 108) {
           scoreRef.current += 1;
           setScore(scoreRef.current);
           return false;
         }
         return true;
       });
+
       setBlocks([...list]);
       if (dead) {
         ended.current = true;
@@ -65,6 +83,7 @@ export function DodgeStorm({
       }
       raf = requestAnimationFrame(loop);
     };
+
     raf = requestAnimationFrame(loop);
     return () => {
       ended.current = true;
@@ -76,8 +95,9 @@ export function DodgeStorm({
   function move(clientX: number) {
     const el = areaRef.current;
     if (!el) return;
-    const r = el.getBoundingClientRect();
-    const pct = Math.max(7, Math.min(93, ((clientX - r.left) / r.width) * 100));
+    const rect = el.getBoundingClientRect();
+    if (!rect.width) return;
+    const pct = Math.max(7, Math.min(93, ((clientX - rect.left) / rect.width) * 100));
     px.current = pct;
     setPlayerX(pct);
   }
@@ -92,17 +112,27 @@ export function DodgeStorm({
       </div>
       <div
         ref={areaRef}
-        onPointerDown={(e) => move(e.clientX)}
-        onPointerMove={(e) => {
-          if (e.buttons || e.pointerType === "touch") move(e.clientX);
+        onPointerDown={(e) => {
+          pointerId.current = e.pointerId;
+          e.currentTarget.setPointerCapture(e.pointerId);
+          move(e.clientX);
         }}
-        className="relative h-72 touch-none overflow-hidden rounded-2xl bg-black/40 ring-1 ring-white/10"
+        onPointerMove={(e) => {
+          if (pointerId.current === e.pointerId) move(e.clientX);
+        }}
+        onPointerUp={(e) => {
+          if (pointerId.current === e.pointerId) pointerId.current = null;
+        }}
+        onPointerCancel={() => {
+          pointerId.current = null;
+        }}
+        className="relative h-72 touch-none select-none overflow-hidden rounded-2xl bg-black/40 ring-1 ring-white/10"
       >
-        {blocks.map((b) => (
+        {blocks.map((block) => (
           <div
-            key={b.id}
+            key={block.id}
             className="absolute rounded bg-gradient-to-b from-destructive to-destructive/50"
-            style={{ left: `${b.x}%`, top: `${b.y}%`, width: `${b.w}%`, height: "7%" }}
+            style={{ left: `${block.x}%`, top: `${block.y}%`, width: `${block.w}%`, height: "7%" }}
           />
         ))}
         <div
@@ -110,7 +140,7 @@ export function DodgeStorm({
           style={{ left: `${playerX}%` }}
         />
       </div>
-      <p className="text-center text-[11px] text-muted-foreground">One hit ends the run.</p>
+      <p className="text-center text-[11px] text-muted-foreground">Avoid the falling blocks. One hit ends the run.</p>
     </div>
   );
 }
