@@ -117,6 +117,17 @@
 }
 .animate-coin-pop { animation: coin-pop 0.8s ease-out forwards; }
 
+/* Stars bursting out of the coin on each tap. */
+@keyframes star-burst {
+  0% { transform: translate(-50%, -50%) scale(0.3) rotate(0deg); opacity: 1; }
+  60% { opacity: 1; }
+  100% {
+    transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(1) rotate(var(--rot));
+    opacity: 0;
+  }
+}
+.animate-star-burst { animation: star-burst 0.75s cubic-bezier(0.2, 0.7, 0.3, 1) both; }
+
 @keyframes coin-spin {
   0% { transform: rotateY(0deg); }
   100% { transform: rotateY(360deg); }
