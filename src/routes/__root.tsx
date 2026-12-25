@@ -137,7 +137,9 @@ function AutomaticInterstitials() {
     if (!settings.ads_enabled || !settings.auto_interstitial_enabled || settings.ad_placements?.interstitial === false) return;
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
-    const interval = Math.max(1, Number(settings.auto_interstitial_minutes) || 5) * 60_000;
+    const interval = (settings.reduced_game_ads_enabled
+      ? 7
+      : Math.max(1, Number(settings.auto_interstitial_minutes) || 5)) * 60_000;
     const run = async () => {
       if (cancelled) return;
       const network = settings.ad_network_primary === "monetag" || settings.ad_network_primary === "adsgalaxy" ? settings.ad_network_primary : "adsgram";
@@ -146,7 +148,7 @@ function AutomaticInterstitials() {
     };
     timer = setTimeout(run, 1500);
     return () => { cancelled = true; if (timer) clearTimeout(timer); };
-  }, [settings.ads_enabled, settings.auto_interstitial_enabled, settings.auto_interstitial_minutes, settings.ad_placements?.interstitial, settings.ad_network_primary, showPlacementAd]);
+  }, [settings.ads_enabled, settings.auto_interstitial_enabled, settings.auto_interstitial_minutes, settings.ad_placements?.interstitial, settings.ad_network_primary, settings.reduced_game_ads_enabled, showPlacementAd]);
   return null;
 }
 
