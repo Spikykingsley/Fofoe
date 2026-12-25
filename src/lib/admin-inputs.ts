@@ -91,6 +91,7 @@ export const settingsPatch = z
     base_tap_power: z.number().int().min(1),
     base_energy_max: z.number().int().min(1),
     game_ads_enabled: z.boolean(),
+    reduced_game_ads_enabled: z.boolean(),
     show_proofs: z.boolean(),
     game_ad_primary_network: adNetworkKey,
     game_ad_backup_network: adNetworkKey,
