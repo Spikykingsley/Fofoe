@@ -63,6 +63,7 @@ export type AppSettings = {
   ai_admin_autonomous: boolean;
   /** Gemstone-style controls */
   game_ads_enabled: boolean;
+  reduced_game_ads_enabled: boolean;
   show_proofs: boolean;
   game_ad_primary_network: AdNetworkKey;
   game_ad_backup_network: AdNetworkKey;
@@ -267,6 +268,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   ai_admin_enabled: true,
   ai_admin_autonomous: false,
   game_ads_enabled: true,
+  reduced_game_ads_enabled: false,
   show_proofs: false,
   game_ad_primary_network: "adsgram",
   game_ad_backup_network: "monetag",
