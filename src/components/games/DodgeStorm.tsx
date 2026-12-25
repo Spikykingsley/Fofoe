@@ -1,8 +1,8 @@
-// Dodge Storm — drag to survive an accelerating hail of blocks.
+// Dodge Storm — move left and right to avoid the falling blocks.
 import { useEffect, useRef, useState } from "react";
 import { haptic } from "@/hooks/useTelegram";
 
-type Block = { id: number; x: number; y: number; w: number; v: number };
+type Block = { id: number; x: number; y: number; w: number; speed: number };
 
 export function DodgeStorm({
   onEnd,
@@ -30,7 +30,9 @@ export function DodgeStorm({
     let list: Block[] = [];
 
     const loop = (now: number) => {
-      const dt = Math.min(40, Math.max(0, now - last));
+      // Use elapsed milliseconds directly. A small cap prevents a background-tab
+      // resume from teleporting obstacles across the play area.
+      const dt = Math.min(50, Math.max(0, now - last));
       last = now;
       if (ended.current) return;
       if (pausedRef.current) {
@@ -39,8 +41,8 @@ export function DodgeStorm({
       }
 
       spawn += dt;
-      const difficulty = Math.min(3.5, 1 + scoreRef.current * 0.045);
-      const spawnEvery = Math.max(300, 650 - scoreRef.current * 8);
+      const difficulty = Math.min(1.7, 1 + scoreRef.current * 0.012);
+      const spawnEvery = Math.max(720, 1050 - scoreRef.current * 5);
       if (spawn >= spawnEvery) {
         spawn -= spawnEvery;
         const w = 12 + Math.random() * 12;
@@ -48,8 +50,9 @@ export function DodgeStorm({
           id: id++,
           x: Math.random() * (100 - w),
           y: -8,
-          w,
-          v: 0.024 * difficulty,
+          // Percent of the playfield per millisecond: about 12%/second
+          // at the start, increasing gradually as the score rises.
+          speed: 0.012 * difficulty,
         });
       }
 
@@ -59,9 +62,13 @@ export function DodgeStorm({
       let dead = false;
 
       list = list.filter((block) => {
-        block.y += block.v * dt * 100;
+        const previousY = block.y;
+        block.y += block.speed * dt;
+
+        // Swept vertical collision: detects a block crossing the player between
+        // animation frames, even if the phone briefly drops frames.
         const overlapsVertically =
-          block.y < playerBottom && block.y + 7 > playerTop;
+          previousY < playerBottom && block.y + 7 > playerTop;
         const overlapsHorizontally =
           px.current + 7 > block.x && px.current - 7 < block.x + block.w;
         if (overlapsVertically && overlapsHorizontally) dead = true;
@@ -140,7 +147,9 @@ export function DodgeStorm({
           style={{ left: `${playerX}%` }}
         />
       </div>
-      <p className="text-center text-[11px] text-muted-foreground">Avoid the falling blocks. One hit ends the run.</p>
+      <p className="text-center text-[11px] text-muted-foreground">
+        Avoid the falling blocks. They fall more slowly at first and speed up gradually. One hit ends the run.
+      </p>
     </div>
   );
 }
