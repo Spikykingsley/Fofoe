@@ -71,6 +71,7 @@ function GamesPage() {
   const [active, setActive] = useState<GameKey | null>(null);
   const [busy, setBusy] = useState(false);
   const startingRef = useRef(false);
+  const gameStartAdShownRef = useRef(false);
   const adsOnGames = settings.ads_enabled && settings.game_ads_enabled !== false;
   const firstNet = settings.ad_networks?.[settings.game_ad_primary_network ?? "adsgram"];
   const breakEvery = Number(firstNet?.interval_seconds ?? 0);
@@ -125,15 +126,22 @@ function GamesPage() {
     if (startingRef.current || busy) return;
     startingRef.current = true;
     const rules = settings.game_ad_rules;
+    const reducedMode = settings.reduced_game_ads_enabled === true;
+    const gameAdFrequencyDue = !reducedMode || frequencyDue(4);
+    gameStartAdShownRef.current = false;
     if (
       adsOnGames &&
+      gameAdFrequencyDue &&
       settings.ad_placements?.game_start &&
       rules?.before_enabled &&
       frequencyDue(Number(rules.before_every_games ?? 1)) &&
       gameAdCooldownReady("before", Number(rules.before_cooldown_minutes ?? 0))
     ) {
       const shown = await showGameAd().catch(() => false);
-      if (shown) markGameAdShown("before");
+      if (shown) {
+        markGameAdShown("before");
+        gameStartAdShownRef.current = true;
+      }
       // A missing ad never prevents the game from starting.
     }
     setActive(game);
@@ -145,12 +153,20 @@ function GamesPage() {
     if (busy) return;
     setBusy(true);
     try {
-      if (adsOnGames && settings.ad_placements?.game_reward) await showGameAd(); // Never changes the earned reward.
+      const reducedMode = settings.reduced_game_ads_enabled === true;
+      const gameAdFrequencyDue = !reducedMode || frequencyDue(4);
+      if (
+        adsOnGames &&
+        settings.ad_placements?.game_reward &&
+        gameAdFrequencyDue &&
+        !gameStartAdShownRef.current
+      ) await showGameAd(); // Never changes the earned reward.
       const res = await claimGameReward({ data: { initData: tg.initData, game, score } });
       if (
         adsOnGames &&
         settings.ad_placements?.after_game &&
         settings.game_ad_rules?.after_enabled &&
+        gameAdFrequencyDue &&
         frequencyDue(Number(settings.game_ad_rules.after_every_games ?? 1)) &&
         gameAdCooldownReady("after", Number(settings.game_ad_rules.after_cooldown_minutes ?? 0))
       ) {
