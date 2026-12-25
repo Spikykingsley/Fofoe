@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef } from "react";
 import type { AdsgramController } from "@/lib/telegram-types";
 import { useSettings } from "./useProfile";
-import { requestAdConsent } from "./useAdConsent";
 import { AD_NETWORK_KEYS, type AdNetworkKey } from "@/lib/settings-types";
 
 export function useAdsgram() {
@@ -77,13 +76,10 @@ export function useAdsgram() {
   }, [getMonetag]);
 
   /**
-   * Show a rewarded ad. Only ever called from an explicit "watch ad" button,
-   * and only after the player has agreed to see ads.
+   * Show a rewarded ad from the first enabled network that has one.
    */
   const showAd = useCallback(async (): Promise<boolean> => {
     if (!settings.ads_enabled) return false;
-    const consented = await requestAdConsent();
-    if (!consented) return false;
     const order = [
       ...(settings.ad_providers?.adsgram !== false ? [showAdsgram] : []),
       ...(settings.ad_providers?.monetag !== false ? [showMonetag] : []),
@@ -153,28 +149,17 @@ export function useAdsgram() {
   /** Rewarded ad that reports which network served it (for per-network rewards and stats). */
   const showAdDetailed = useCallback(async (): Promise<Shown | null> => {
     if (!settings.ads_enabled) return null;
-    if (!(await requestAdConsent())) return null;
     return tryProviders(["adsgram", "monetag"]);
   }, [settings.ads_enabled, tryProviders]);
 
   const showGameAd = useCallback(async (): Promise<boolean> => {
     if (!settings.ads_enabled || settings.game_ads_enabled === false) return false;
-    try {
-      if (!(await requestAdConsent())) return false;
-    } catch {
-      return false;
-    }
     return (await tryProviders(gameOrder())) !== null;
   }, [settings.ads_enabled, settings.game_ads_enabled, tryProviders, gameOrder]);
 
   /** In-game ad break: returns the serving network and how long the ad played, or null when no ad was available. */
   const showGameAdBreak = useCallback(async (): Promise<Shown | null> => {
     if (!settings.ads_enabled || settings.game_ads_enabled === false || settings.ad_placements?.during_game === false) return null;
-    try {
-      if (!(await requestAdConsent())) return null;
-    } catch {
-      return null;
-    }
     return tryProviders(gameOrder());
   }, [settings.ads_enabled, settings.game_ads_enabled, tryProviders, gameOrder]);
 
@@ -191,11 +176,6 @@ export function useAdsgram() {
       allowFallback = false,
     ): Promise<(Shown & { fallback: boolean }) | null> => {
       if (!settings.ads_enabled) return null;
-      try {
-        if (!(await requestAdConsent())) return null;
-      } catch {
-        return null;
-      }
       const id = blockId.trim();
       const enabled = (k: AdNetworkKey) =>
         k === "adsgalaxy"
