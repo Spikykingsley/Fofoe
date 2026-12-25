@@ -127,7 +127,7 @@ function GamesPage() {
     startingRef.current = true;
     const rules = settings.game_ad_rules;
     const reducedMode = settings.reduced_game_ads_enabled === true;
-    const gameAdFrequencyDue = !reducedMode || frequencyDue(4);
+    const gameAdFrequencyDue = !reducedMode || frequencyDue(8);
     gameStartAdShownRef.current = false;
     if (
       adsOnGames &&
@@ -154,7 +154,7 @@ function GamesPage() {
     setBusy(true);
     try {
       const reducedMode = settings.reduced_game_ads_enabled === true;
-      const gameAdFrequencyDue = !reducedMode || frequencyDue(4);
+      const gameAdFrequencyDue = !reducedMode || frequencyDue(8);
       let gameAdServedThisRound = gameStartAdShownRef.current;
       if (
         adsOnGames &&
