@@ -138,7 +138,7 @@ function AutomaticInterstitials() {
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const interval = (settings.reduced_game_ads_enabled
-      ? 7
+      ? 5
       : Math.max(1, Number(settings.auto_interstitial_minutes) || 5)) * 60_000;
     const run = async () => {
       if (cancelled) return;
