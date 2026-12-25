@@ -1263,6 +1263,7 @@ function SettingsPanel({
     k:
       | "ads_enabled"
       | "game_ads_enabled"
+      | "reduced_game_ads_enabled"
       | "withdrawals_enabled"
       | "ton_withdrawals_enabled"
       | "show_proofs"
@@ -1301,6 +1302,13 @@ function SettingsPanel({
           on={value.game_ads_enabled !== false}
           busy={save.isPending}
           onToggle={() => flip("game_ads_enabled")}
+        />
+        <OnOff
+          title="Reduced Game & Automatic Ads"
+          hint="When ON, game ads are limited to every 4 games and automatic pop-ups repeat every 7 minutes. In-game ad breaks keep their current interval."
+          on={value.reduced_game_ads_enabled === true}
+          busy={save.isPending}
+          onToggle={() => flip("reduced_game_ads_enabled")}
         />
         <OnOff
           title="General Withdrawals"
