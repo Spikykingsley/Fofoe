@@ -18,6 +18,7 @@ import { getTasks, completeTask, claimDailyCheckin, claimAdReward } from "@/lib/
 import { useAdsgram } from "@/hooks/useAdsgram";
 import { Header } from "@/components/Header";
 import { BottomNav } from "@/components/BottomNav";
+import { JoinChannelCard } from "@/components/JoinChannelCard";
 import { formatNumber } from "@/lib/utils";
 import { useState } from "react";
 
@@ -225,6 +226,8 @@ function TasksPage() {
         photoUrl={profile.photo_url}
       />
       <main className="flex-1 px-4 pb-28 pt-4 space-y-5">
+        <JoinChannelCard />
+
         {/* Daily check-in */}
         <section>
           <h2 className="text-lg font-bold mb-2 flex items-center gap-2">

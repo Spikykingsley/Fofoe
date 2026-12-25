@@ -23,6 +23,7 @@ import { Header } from "@/components/Header";
 import { BottomNav } from "@/components/BottomNav";
 import { formatNumber } from "@/lib/utils";
 import { TapStarCoin } from "@/components/TapStarCoin";
+import { JoinChannelCard } from "@/components/JoinChannelCard";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -360,6 +361,7 @@ function Game() {
               )}
             </div>
           )}
+        <JoinChannelCard compact />
       </main>
       <BottomNav />
     </>
