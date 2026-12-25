@@ -155,18 +155,22 @@ function GamesPage() {
     try {
       const reducedMode = settings.reduced_game_ads_enabled === true;
       const gameAdFrequencyDue = !reducedMode || frequencyDue(4);
+      let gameAdServedThisRound = gameStartAdShownRef.current;
       if (
         adsOnGames &&
         settings.ad_placements?.game_reward &&
         gameAdFrequencyDue &&
-        !gameStartAdShownRef.current
-      ) await showGameAd(); // Never changes the earned reward.
+        !gameAdServedThisRound
+      ) {
+        gameAdServedThisRound = await showGameAd();
+      } // Never changes the earned reward.
       const res = await claimGameReward({ data: { initData: tg.initData, game, score } });
       if (
         adsOnGames &&
         settings.ad_placements?.after_game &&
         settings.game_ad_rules?.after_enabled &&
         gameAdFrequencyDue &&
+        !gameAdServedThisRound &&
         frequencyDue(Number(settings.game_ad_rules.after_every_games ?? 1)) &&
         gameAdCooldownReady("after", Number(settings.game_ad_rules.after_cooldown_minutes ?? 0))
       ) {
