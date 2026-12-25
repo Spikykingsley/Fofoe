@@ -53,7 +53,15 @@ function Game() {
   const [now, setNow] = useState(() => Date.now());
   const isAdmin = useIsAdmin();
   const settings = useSettings();
-  const [pops, setPops] = useState<{ id: number; x: number; y: number; v: number }[]>([]);
+  const [pops, setPops] = useState<
+    {
+      id: number;
+      x: number;
+      y: number;
+      v: number;
+      stars: { dx: number; dy: number; size: number; rot: number; delay: number }[];
+    }[]
+  >([]);
   const pendingTaps = useRef(0);
   const flushTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -144,7 +152,24 @@ function Game() {
     const id = Date.now() + Math.random();
     setPops((p) => [
       ...p.slice(-8),
-      { id, x: e.clientX - rect.left, y: e.clientY - rect.top, v: profile.tap_power },
+      {
+        id,
+        x: e.clientX - rect.left,
+        y: e.clientY - rect.top,
+        v: profile.tap_power,
+        // A small burst of stars flying out from the tap point.
+        stars: Array.from({ length: 6 }, (_, i) => {
+          const angle = (i / 6) * Math.PI * 2 + Math.random() * 0.8;
+          const dist = 45 + Math.random() * 45;
+          return {
+            dx: Math.cos(angle) * dist,
+            dy: Math.sin(angle) * dist - 30,
+            size: 12 + Math.random() * 12,
+            rot: (Math.random() - 0.5) * 360,
+            delay: Math.random() * 60,
+          };
+        }),
+      },
     ]);
     setTimeout(() => setPops((p) => p.filter((x) => x.id !== id)), 800);
     pendingTaps.current += 1;
@@ -238,6 +263,36 @@ function Game() {
           >
             <div className="absolute inset-0 rounded-full animate-glow" />
             <TapStarCoin className="relative h-full w-full drop-shadow-[0_10px_24px_rgba(0,0,0,0.45)]" />
+            {pops.map((p) =>
+              p.stars.map((st, i) => (
+                <svg
+                  key={`${p.id}-${i}`}
+                  viewBox="0 0 24 24"
+                  aria-hidden="true"
+                  className="pointer-events-none absolute animate-star-burst drop-shadow-[0_0_6px_rgba(255,200,40,0.9)]"
+                  style={
+                    {
+                      left: p.x,
+                      top: p.y,
+                      width: st.size,
+                      height: st.size,
+                      animationDelay: `${st.delay}ms`,
+                      "--dx": `${st.dx}px`,
+                      "--dy": `${st.dy}px`,
+                      "--rot": `${st.rot}deg`,
+                    } as React.CSSProperties
+                  }
+                >
+                  <path
+                    d="M12 1.5l3.1 6.6 7.2.9-5.3 5 1.4 7.1L12 17.6 5.6 21.1 7 14l-5.3-5 7.2-.9z"
+                    fill="#FFD23F"
+                    stroke="#FFF3B0"
+                    strokeWidth="1"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+              )),
+            )}
             {pops.map((p) => (
               <span
                 key={p.id}
