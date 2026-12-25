@@ -22,6 +22,7 @@ import { Shield } from "lucide-react";
 import { Header } from "@/components/Header";
 import { BottomNav } from "@/components/BottomNav";
 import { formatNumber } from "@/lib/utils";
+import { TapStarCoin } from "@/components/TapStarCoin";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -176,7 +177,7 @@ function Game() {
   if (!hydrated || (!profile && !authQuery.isError)) {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center gap-4 px-6">
-        <div className="h-20 w-20 animate-coin-spin rounded-full bg-gradient-to-br from-primary to-accent shadow-[0_0_60px_oklch(0.72_0.19_45/0.5)]" />
+        <TapStarCoin className="h-20 w-20 animate-coin-spin drop-shadow-[0_0_30px_oklch(0.72_0.19_45/0.6)]" />
         <p className="text-sm text-muted-foreground">Loading your game…</p>
       </div>
     );
@@ -235,10 +236,8 @@ function Game() {
             className="relative h-64 w-64 rounded-full outline-none active:animate-tap"
             aria-label="Tap to earn"
           >
-            <div className="absolute inset-0 rounded-full bg-gradient-to-br from-yellow-300 via-primary to-yellow-700 animate-glow" />
-            <div className="absolute inset-3 rounded-full bg-gradient-to-br from-yellow-200 to-primary/70 flex items-center justify-center shadow-inner">
-              <span className="text-7xl font-black text-yellow-900/80 drop-shadow-md">$</span>
-            </div>
+            <div className="absolute inset-0 rounded-full animate-glow" />
+            <TapStarCoin className="relative h-full w-full drop-shadow-[0_10px_24px_rgba(0,0,0,0.45)]" />
             {pops.map((p) => (
               <span
                 key={p.id}

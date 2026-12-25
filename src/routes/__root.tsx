@@ -12,7 +12,6 @@ import { useEffect, useState, type ReactNode } from "react";
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { Toaster } from "sonner";
-import { AdConsentDialog } from "@/components/AdConsentDialog";
 import { useSettings } from "@/hooks/useProfile";
 import { useTelegram } from "@/hooks/useTelegram";
 import { useAdsgram } from "@/hooks/useAdsgram";
@@ -285,7 +284,6 @@ function RootComponent() {
       </div>
       <AdScripts />
       <AutomaticInterstitials />
-      <AdConsentDialog />
       <Toaster position="top-center" theme="dark" richColors closeButton={false} />
     </QueryClientProvider>
   );
