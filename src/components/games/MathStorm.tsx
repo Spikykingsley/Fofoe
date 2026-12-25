@@ -10,18 +10,26 @@ function makeQ(level: number): Q {
   const b = 2 + Math.floor(Math.random() * (hard ? 14 : 9));
   const ops = hard ? ["+", "-", "×", "×"] : ["+", "-", "×"];
   const op = ops[Math.floor(Math.random() * ops.length)]!;
-  const answer = op === "+" ? a + b : op === "-" ? a - b : a * b;
-  const set = new Set<number>([answer]);
-  while (set.size < 4) {
-    const delta = Math.max(1, Math.round(Math.abs(answer) * 0.15)) * (Math.random() < 0.5 ? -1 : 1);
-    set.add(answer + delta + Math.floor(Math.random() * 5) - 2);
+  const left = op === "-" ? Math.max(a, b) : a;
+  const right = op === "-" ? Math.min(a, b) : b;
+  const answer = op === "+" ? left + right : op === "-" ? left - right : left * right;
+  const options = new Set<number>([answer]);
+  let attempts = 0;
+  while (options.size < 4 && attempts < 40) {
+    attempts += 1;
+    const spread = Math.max(2, Math.ceil(Math.abs(answer) * 0.18));
+    const distractor = Math.max(0, answer + Math.floor(Math.random() * (spread * 2 + 1)) - spread);
+    if (distractor !== answer) options.add(distractor);
   }
-  const options = [...set];
-  for (let i = options.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [options[i], options[j]] = [options[j]!, options[i]!];
+  for (let candidate = 0; options.size < 4; candidate += 1) {
+    if (candidate !== answer) options.add(candidate);
   }
-  return { text: `${a} ${op} ${b}`, answer, options };
+  const shuffled = [...options];
+  for (let index = shuffled.length - 1; index > 0; index -= 1) {
+    const swap = Math.floor(Math.random() * (index + 1));
+    [shuffled[index], shuffled[swap]] = [shuffled[swap]!, shuffled[index]!];
+  }
+  return { text: `${left} ${op} ${right}`, answer, options: shuffled };
 }
 
 export function MathStorm({
@@ -37,50 +45,61 @@ export function MathStorm({
   const [left, setLeft] = useState(45);
   const ended = useRef(false);
   const scoreRef = useRef(0);
+  const livesRef = useRef(3);
   const pausedRef = useRef(paused);
+  const answerLock = useRef(false);
   pausedRef.current = paused;
 
+  function finish() {
+    if (ended.current) return;
+    ended.current = true;
+    onEnd(scoreRef.current);
+  }
+
   useEffect(() => {
-    const id = setInterval(() => {
-      if (pausedRef.current) return;
-      setLeft((t) => {
-        if (t <= 1) {
-          clearInterval(id);
-          if (!ended.current) {
-            ended.current = true;
-            onEnd(scoreRef.current);
-          }
+    const interval = setInterval(() => {
+      if (pausedRef.current || ended.current) return;
+      setLeft((remaining) => {
+        if (remaining <= 1) {
+          clearInterval(interval);
+          finish();
           return 0;
         }
-        return t - 1;
+        return remaining - 1;
       });
     }, 1000);
     return () => {
       ended.current = true;
-      clearInterval(id);
+      clearInterval(interval);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  function answer(v: number) {
-    if (ended.current || pausedRef.current) return;
-    if (v === q.answer) {
+  function answer(value: number) {
+    if (ended.current || pausedRef.current || answerLock.current) return;
+    answerLock.current = true;
+    window.setTimeout(() => {
+      answerLock.current = false;
+    }, 100);
+
+    if (value === q.answer) {
       haptic("light");
-      const s = score + 1;
-      scoreRef.current = s;
-      setScore(s);
-      setQ(makeQ(s));
-    } else {
-      haptic("error");
-      const l = lives - 1;
-      setLives(l);
-      if (l <= 0) {
-        ended.current = true;
-        onEnd(scoreRef.current);
-        return;
-      }
-      setQ(makeQ(score));
+      const nextScore = scoreRef.current + 1;
+      scoreRef.current = nextScore;
+      setScore(nextScore);
+      setQ(makeQ(nextScore));
+      return;
     }
+
+    haptic("error");
+    const nextLives = livesRef.current - 1;
+    livesRef.current = nextLives;
+    setLives(nextLives);
+    if (nextLives <= 0) {
+      finish();
+      return;
+    }
+    setQ(makeQ(scoreRef.current));
   }
 
   return (
@@ -96,13 +115,14 @@ export function MathStorm({
         {q.text}
       </div>
       <div className="grid grid-cols-2 gap-2">
-        {q.options.map((o) => (
+        {q.options.map((option) => (
           <button
-            key={o}
-            onClick={() => answer(o)}
-            className="rounded-xl bg-white/5 py-4 text-lg font-bold tabular-nums active:scale-[0.97]"
+            key={option}
+            onClick={() => answer(option)}
+            disabled={paused || ended.current}
+            className="rounded-xl bg-white/5 py-4 text-lg font-bold tabular-nums active:scale-[0.97] disabled:opacity-60"
           >
-            {o}
+            {option}
           </button>
         ))}
       </div>
