@@ -143,7 +143,7 @@ function AutomaticInterstitials() {
     const run = async () => {
       if (cancelled) return;
       const network = settings.ad_network_primary === "monetag" || settings.ad_network_primary === "adsgalaxy" ? settings.ad_network_primary : "adsgram";
-      await showPlacementAd(network, "", false).catch(() => null);
+      await showPlacementAd(network, network === "adsgram" ? "int-68090" : "", false).catch(() => null);
       if (!cancelled) timer = setTimeout(run, interval);
     };
     timer = setTimeout(run, 1500);
